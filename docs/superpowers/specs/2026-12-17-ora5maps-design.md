@@ -212,6 +212,19 @@ cobertura, em vez de traçar um plano arriscado.
 
 ## 10. Telas do celular
 
+Maquete: canvas "Ora5Maps telas" (6 telas).
+
+**Visual:**
+- Tema claro.
+- Vermelho (#D7263D) como cor de destaque: botões principais, item ativo, seleção
+  e o carro.
+- Verde para carga e postos DC, azul para rota e postos AC, âmbar perto da reserva,
+  vermelho abaixo da reserva.
+- A posição atual no mapa é o **Ora 5 em 3D**, vermelho, girando conforme a direção
+  do GPS (sprites do modelo renderizados por ângulo).
+- **Foto do Ora 5** na tela Carro e no painel do carro. A imagem vem junto no app; o
+  dono pode trocar por uma foto do próprio carro.
+
 Navegação inferior: **Mapa · Viagem · Carro · Ajustes**. Celular aberto (Fold): mapa
 à esquerda e painel à direita. Fechado: uma tela por vez.
 
@@ -228,9 +241,17 @@ Navegação inferior: **Mapa · Viagem · Carro · Ajustes**. Celular aberto (Fo
 
 ## 11. Tela do carro (Android Auto)
 
-App de categoria **recarga** (`androidx.car.app.category.CHARGING`), só com os
-modelos de tela permitidos a essa categoria (mapa com pinos desenhado pelo Android
-Auto + listas e painéis).
+App de **ponto de interesse** (`androidx.car.app.category.POI`; a categoria
+CHARGING foi descontinuada na Car App Library 1.3). Usa `MapWithContentTemplate` com
+**mapa desenhado pelo próprio app** (permissões `androidx.car.app.MAP_TEMPLATES` e
+`androidx.car.app.ACCESS_SURFACE`). Assim, a tela do carro mostra no mapa:
+- o Ora 5 em 3D;
+- a linha da rota;
+- os postos numerados;
+
+e, ao lado, listas e painéis. O Google Maps continua fazendo a navegação curva a
+curva. Se o mapa próprio falhar em algum aparelho, a alternativa é o mapa com pinos
+desenhado pelo Android Auto, sem o carro 3D.
 
 - **Início:** "Viagem ativa" (se houver), "Postos perto", "Postos na rota".
 - **Viagem ativa:** próxima parada, km até ela, horário previsto, carga prevista ao
@@ -256,7 +277,8 @@ quando o número de paradas couber no limite do Maps; senão, abre só o primeir
 ## 12. Técnica
 
 - Kotlin; Jetpack Compose no celular; Car App Library no carro.
-- MapLibre Android + OpenFreeMap; Room para o cache; WorkManager para atualizar os
+- MapLibre Android + OpenFreeMap no celular e na superfície do carro (o mesmo estilo
+  de mapa nos dois); Room para o cache; WorkManager para atualizar os
   postos; serviço de localização em primeiro plano durante a viagem.
 - Cliente HTTP e serialização à escolha de quem constrói.
 - GitHub Actions: testes de unidade + APK como artefato a cada push.
@@ -286,6 +308,8 @@ quando o número de paradas couber no limite do Maps; senão, abre só o primeir
 - Foco no Ora 5 BEV58 e BEV45.
 - Caminho 1 (Google Maps + painel do app).
 - Recarga do BEV45 igual à do BEV58.
+- Tema claro, vermelho em destaque, foto do Ora 5 e o carro em 3D como marcador no
+  mapa.
 
 **Chamadas minhas (o dono pode mudar):**
 - Só Android agora; CarPlay fora.
