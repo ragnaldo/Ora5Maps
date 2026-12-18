@@ -62,6 +62,14 @@ class MapViewModelTest {
         assertEquals(here, s.camera.center); assertEquals(45.0, s.camera.tiltDeg)
     }
 
+    @Test fun draggingStopsFollowUntilRecenter() = runTest {
+        vm.state.await { it.me != null && it.following }
+        vm.onUserMovedMap()
+        vm.state.await { !it.following }
+        vm.recenter()
+        vm.state.await { it.following }
+    }
+
     @Test fun filterHidesSlowStations() = runTest {
         vm.state.await { it.visible.size == 3 }
         vm.setMinKw(100.0)

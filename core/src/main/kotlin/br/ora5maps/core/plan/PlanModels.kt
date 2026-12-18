@@ -1,5 +1,6 @@
 package br.ora5maps.core.plan
 
+import br.ora5maps.core.api.WeatherSample
 import br.ora5maps.core.energy.TripLoad
 import br.ora5maps.core.route.Route
 import br.ora5maps.core.station.Connector
@@ -18,6 +19,8 @@ data class PlanRequest(
     val priceAcPerKwh: Double = 1.0,
     val requiredStopIds: Set<String> = emptySet(),
     val targetOverrides: Map<String, Double> = emptyMap(),
+    /** Previsão usada no plano; a viagem ativa estima a carga com ela. */
+    val weather: List<WeatherSample> = emptyList(),
 )
 
 /** Parada planejada. [chargeMinutes] inclui os 5 min de parada. */

@@ -28,6 +28,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
+/** Aviso da faixa da viagem quando o GPS não pode ser lido. */
+fun trackingWarning(hasLocation: Boolean): String? =
+    if (hasLocation) null else "Sem localização: a carga não é acompanhada"
+
 /** Lê o GPS durante a viagem ativa (a cada 5 s / 50 m), mesmo com o Maps na frente. */
 class TripTrackingService : Service() {
     companion object {
@@ -44,6 +48,17 @@ class TripTrackingService : Service() {
         fun start(context: Context) {
             if (!hasLocation(context)) return
             ContextCompat.startForegroundService(context, Intent(context, TripTrackingService::class.java))
+        }
+
+        /** Retoma o acompanhamento de uma viagem salva (app reaberto, celular reiniciado). */
+        suspend fun resume(context: Context, session: TripSession) {
+            session.awaitLoaded()
+            if (session.active.value == null) return
+            try {
+                start(context)
+            } catch (e: RuntimeException) {
+                // Android pode recusar serviço em primeiro plano vindo do fundo; o app aberto tenta de novo.
+            }
         }
     }
 
@@ -84,7 +99,8 @@ class TripTrackingService : Service() {
                 }
             }
         }
-        return START_STICKY
+        // O sistema não recria o serviço sozinho (no fundo ele seria recusado); o app o retoma ao abrir.
+        return START_NOT_STICKY
     }
 
     private fun notification(text: String): Notification {

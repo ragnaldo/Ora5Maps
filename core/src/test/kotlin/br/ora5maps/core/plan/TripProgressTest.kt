@@ -1,6 +1,8 @@
 package br.ora5maps.core.plan
 
 import br.ora5maps.core.Fixtures
+import br.ora5maps.core.api.WeatherSample
+import br.ora5maps.core.weather.Weather
 import br.ora5maps.core.energy.ConsumptionModel
 import br.ora5maps.core.geo.Geo
 import br.ora5maps.core.offset
@@ -31,6 +33,16 @@ private fun trip(start: Double = 92.0): ActiveTrip {
 private fun at(km: Double) = TripProgress.onPosition(trip(), route.positionAt(km), model)
 
 class TripProgressTest {
+    @Test fun estimateUsesPlanWeather() {
+        val dep = 1_700_000_000_000L
+        val wet = listOf(WeatherSample(route.positionAt(216.0), dep, tempC = 15.0, windKmh = 0.0, windFromDeg = 0.0, precipMm = 5.0))
+        val req = PlanRequest(route, 92.0, departureEpochMs = dep, weather = wet)
+        val c = corridor(route, listOf(at(route, 200.0)), bev58, StationFilter())
+        val plan = TripPlanner(model).plan(req, c) { Weather.conditionsFor(it, wet) } as PlanResult.Ok
+        val t = TripProgress.onPosition(TripProgress.start(req, plan), route.positionAt(plan.stops[0].routeKm), model)
+        assertEquals(plan.stops[0].arrivalSocPct, TripProgress.estimatedSocPct(t, model), 0.5)
+    }
+
     @Test fun estimateAfter150km() {
         val t2 = at(150.0)
         assertEquals(150.0, t2.currentKm, 0.5)

@@ -42,6 +42,20 @@ class StationSheetTest {
         compose.onNodeWithTag("station-side-panel").assertExists()
     }
 
+    @Test fun recenterButtonWhenNotFollowing() {
+        var recentered = false
+        val here = Fix(station.pos, 10f)
+        val state = stateWithSelection.copy(selected = null, me = here, following = false)
+        compose.setContent { Ora5Theme { MapScreenContent(state, wide = false, MapActions(onRecenter = { recentered = true })) } }
+        compose.onNodeWithText("Centralizar").performClick(); assertTrue(recentered)
+    }
+
+    @Test fun noRecenterButtonWhileFollowing() {
+        val state = stateWithSelection.copy(selected = null, me = Fix(station.pos, 10f), following = true)
+        compose.setContent { Ora5Theme { MapScreenContent(state, wide = false) } }
+        compose.onNodeWithText("Centralizar").assertDoesNotExist()
+    }
+
     @Test fun narrowShowsBottomSheet() {
         compose.setContent { Ora5Theme { MapScreenContent(stateWithSelection, wide = false) } }
         compose.onNodeWithTag("station-bottom-sheet").assertExists()

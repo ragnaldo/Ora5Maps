@@ -1,10 +1,10 @@
 package br.ora5maps.core.plan
 
-import br.ora5maps.core.energy.Conditions
 import br.ora5maps.core.energy.ConsumptionModel
 import br.ora5maps.core.geo.LatLng
 import br.ora5maps.core.route.project
 import br.ora5maps.core.route.segments
+import br.ora5maps.core.weather.Weather
 import kotlinx.serialization.Serializable
 import kotlin.math.max
 import kotlin.math.min
@@ -40,14 +40,14 @@ object TripProgress {
         return t.copy(currentKm = proj.routeKm, offRoute = false)
     }
 
-    /** Energia da rota entre dois km, em condições neutras. */
+    /** Energia da rota entre dois km, com a previsão guardada no plano (neutra se não houver). */
     fun energyKwh(t: ActiveTrip, fromKm: Double, toKm: Double, model: ConsumptionModel): Double {
         if (toKm <= fromKm) return 0.0
         var sum = 0.0
         for (s in t.request.route.segments()) {
             val a = max(fromKm, s.startKm)
             val b = min(toKm, s.startKm + s.lengthKm)
-            if (b > a && s.lengthKm > 0) sum += model.segmentKwh(s, t.request.load, Conditions()) * (b - a) / s.lengthKm
+            if (b > a && s.lengthKm > 0) sum += model.segmentKwh(s, t.request.load, Weather.conditionsFor(s, t.request.weather)) * (b - a) / s.lengthKm
         }
         return sum
     }

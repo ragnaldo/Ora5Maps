@@ -12,6 +12,8 @@ sealed class ApiError(msg: String, cause: Throwable? = null) : Exception(msg, ca
     class Unauthorized(val service: String) : ApiError("Chave recusada: $service")
     class Network(cause: Throwable) : ApiError("Sem conexão", cause)
     class Http(val code: Int) : ApiError("HTTP $code")
+    /** Corpo que não é o JSON esperado (manutenção, portal de Wi-Fi). */
+    class BadResponse(service: String, cause: Throwable) : ApiError("Resposta inválida: $service", cause)
 }
 
 /** Executa no IO e traduz falhas em [ApiError]. */
@@ -27,5 +29,8 @@ internal suspend fun <T> OkHttpClient.fetch(request: Request, service: String, r
             }
         } catch (e: IOException) {
             throw ApiError.Network(e)
+        } catch (e: IllegalArgumentException) {
+            // SerializationException é IllegalArgumentException: corpo fora do formato esperado.
+            throw ApiError.BadResponse(service, e)
         }
     }

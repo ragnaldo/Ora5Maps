@@ -69,6 +69,7 @@ fun OraMap(
     route: List<LatLng> = emptyList(),
     onStationClick: (String?) -> Unit = {},
     onLongPress: (LatLng) -> Unit = {},
+    onUserMovedMap: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val mapView = remember {
@@ -92,6 +93,7 @@ fun OraMap(
 
     val clickHandler by rememberUpdatedState(onStationClick)
     val longPressHandler by rememberUpdatedState(onLongPress)
+    val movedHandler by rememberUpdatedState(onUserMovedMap)
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
 
@@ -108,6 +110,9 @@ fun OraMap(
                 true
             }
             m.addOnMapLongClickListener { p -> longPressHandler(LatLng(p.latitude, p.longitude)); true }
+            m.addOnCameraMoveStartedListener { reason ->
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) movedHandler()
+            }
         }
     }
 

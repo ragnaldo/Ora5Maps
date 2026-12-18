@@ -65,6 +65,7 @@ fun PlanScreen(container: AppContainer) {
     })
     val ui by vm.ui.collectAsStateWithLifecycle()
     val suggestions by vm.suggestions.collectAsStateWithLifecycle()
+    val searchMessage by vm.searchMessage.collectAsStateWithLifecycle()
     val active by container.trip.active.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     // Pede a notificação (Android 13+) e inicia a viagem com ou sem ela.
@@ -114,7 +115,7 @@ fun PlanScreen(container: AppContainer) {
             val message = when (val u = ui) {
                 is PlanUi.Error -> u.message
                 is PlanUi.NoPath -> noPathText(u)
-                else -> null
+                else -> searchMessage
             }
             PlanFormScreen(
                 form, suggestions, loading = ui is PlanUi.Loading, message = message,
@@ -132,6 +133,10 @@ private fun ActiveTripBanner(t: ActiveTrip, onNextLeg: () -> Unit, onStop: () ->
     ) {
         Text(activeTripLine(t), style = MaterialTheme.typography.titleSmall, color = Ora5Colors.RedDark)
         if (t.offRoute) Text("Fora da rota planejada", style = MaterialTheme.typography.bodySmall, color = Ora5Colors.AmberText)
+        val context = LocalContext.current
+        trackingWarning(TripTrackingService.hasLocation(context))?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = Ora5Colors.AmberText)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (t.legIndex < t.plan.stops.size) TextButton(onClick = onNextLeg) { Text("Próxima etapa", color = Ora5Colors.Red) }
             TextButton(onClick = onStop) { Text("Encerrar viagem", color = Ora5Colors.Red) }

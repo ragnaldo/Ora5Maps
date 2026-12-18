@@ -143,8 +143,9 @@ class TripSession(
             requiredStopIds = emptySet(),
             priceDcPerKwh = s.priceDc,
             priceAcPerKwh = s.priceAc,
+            weather = samples ?: t.request.weather,
         )
-        val result = TripPlanner(model).plan(req, corridor) { seg -> Weather.conditionsFor(seg, samples.orEmpty()) }
+        val result = TripPlanner(model).plan(req, corridor) { seg -> Weather.conditionsFor(seg, req.weather) }
         return when (result) {
             is PlanResult.Ok -> {
                 mutex.withLock { save(TripProgress.start(req, result)); rememberPlan(result) }

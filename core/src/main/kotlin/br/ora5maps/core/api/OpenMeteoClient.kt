@@ -32,13 +32,14 @@ class OpenMeteoClient(
             .addQueryParameter("timeformat", "unixtime")
             .addQueryParameter("forecast_days", "3")
             .build()
-        val element = http.fetch(Request.Builder().url(url).build(), SERVICE) {
-            apiJson.parseToJsonElement(it.string())
+        val hourly = http.fetch(Request.Builder().url(url).build(), SERVICE) {
+            val element = apiJson.parseToJsonElement(it.string())
+            // Um ponto: objeto; vários: lista, na mesma ordem.
+            val entries: List<JsonElement> = if (element is JsonArray) element else listOf(element)
+            entries.map { e -> apiJson.decodeFromJsonElement<MeteoEntry>(e).hourly }
         }
-        // Um ponto: objeto; vários: lista, na mesma ordem.
-        val entries: List<JsonElement> = if (element is JsonArray) element else listOf(element)
         return points.mapIndexedNotNull { i, (pos, epochMs) ->
-            val h = entries.getOrNull(i)?.let { apiJson.decodeFromJsonElement<MeteoEntry>(it).hourly } ?: return@mapIndexedNotNull null
+            val h = hourly.getOrNull(i) ?: return@mapIndexedNotNull null
             if (h.time.isEmpty()) return@mapIndexedNotNull null
             val k = h.time.indices.minBy { abs(h.time[it] * 1000 - epochMs) }
             WeatherSample(

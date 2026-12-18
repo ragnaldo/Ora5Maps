@@ -1,9 +1,11 @@
 package br.ora5maps.core.api
 
 import br.ora5maps.core.geo.LatLng
+import okhttp3.mockwebserver.MockResponse
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockWebServer
 import java.util.Locale
+import kotlin.test.assertFailsWith
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,6 +19,11 @@ class OpenMeteoClientTest {
     private val T_10H20 = T_10H00 + 20 * 60_000L
 
     @AfterTest fun stop() { Locale.setDefault(original); server.shutdown() }
+
+    @Test fun wrongShapeIsBadResponse() = runTest {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"hourly": "x"}"""))
+        assertFailsWith<ApiError.BadResponse> { meteo.forecast(listOf(pos to T_10H20)) }
+    }
 
     @Test fun meteoPicksNearestHour() = runTest {
         server.enqueue(json("open_meteo.json"))

@@ -63,6 +63,7 @@ const val MSG_NO_ORS_KEY = "Cadastre a chave do OpenRouteService em Ajustes"
 const val MSG_BAD_ORS_KEY = "Confira a chave do OpenRouteService em Ajustes"
 const val MSG_OFFLINE_ROUTE = "Sem conexão: não deu para calcular a rota"
 const val MSG_NO_WEATHER = "sem previsão do tempo"
+const val MSG_OFFLINE_SEARCH = "Sem conexão: não deu para buscar o endereço"
 
 class PlanViewModel(
     private val settings: SettingsStore,
@@ -81,6 +82,9 @@ class PlanViewModel(
     private val _suggestions = MutableStateFlow<List<Place>>(emptyList())
     val suggestions: StateFlow<List<Place>> = _suggestions.asStateFlow()
 
+    private val _searchMessage = MutableStateFlow<String?>(null)
+    val searchMessage: StateFlow<String?> = _searchMessage.asStateFlow()
+
     private val lastFix = location.fixes.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** O que foi usado no último plano, para replanejar sem chamar a rota de novo. */
@@ -95,17 +99,28 @@ class PlanViewModel(
         val weatherNote: String,
     )
 
+    /** Entradas do último plano pronto (andam junto com [lastReady]). */
     private var inputs: Inputs? = null
     private var lastRequest: PlanRequest? = null
-    private val lastReady: PlanUi.Ready?
-        get() = when (val u = _ui.value) { is PlanUi.Ready -> u; is PlanUi.Error -> u.last; else -> null }
+    /** Último plano pronto; sobrevive a "Editar viagem" para não sumir se faltar sinal. */
+    private var lastReady: PlanUi.Ready? = null
 
     fun search(text: String) {
         if (text.isBlank()) { _suggestions.value = emptyList(); return }
         viewModelScope.launch {
-            val key = settings.settings.first().orsKey
-            _suggestions.value = if (key.isBlank()) emptyList()
-            else runCatching { orsFor(key).geocode(text) }.getOrDefault(emptyList())
+            val key = settings.settings.first().orsKey.trim()
+            if (key.isBlank()) { _suggestions.value = emptyList(); _searchMessage.value = MSG_NO_ORS_KEY; return@launch }
+            try {
+                _suggestions.value = orsFor(key).geocode(text)
+                _searchMessage.value = null
+            } catch (e: ApiError) {
+                _suggestions.value = emptyList()
+                _searchMessage.value = when (e) {
+                    is ApiError.Unauthorized -> MSG_BAD_ORS_KEY
+                    is ApiError.Network -> MSG_OFFLINE_SEARCH
+                    else -> "Não deu para buscar o endereço (${e.message})"
+                }
+            }
         }
     }
 
@@ -140,7 +155,6 @@ class PlanViewModel(
             val corridor = corridor(route, stations.all().first(), car, s.filter)
             val note = samples?.let(::weatherNote) ?: MSG_NO_WEATHER
             val inp = Inputs(form, s, model, route, corridor, samples, departure, note)
-            inputs = inp
             replan(inp, required = emptySet(), overrides = emptyMap())
         }
     }
@@ -158,11 +172,15 @@ class PlanViewModel(
             priceAcPerKwh = inp.settings.priceAc,
             requiredStopIds = required,
             targetOverrides = overrides,
+            weather = inp.samples.orEmpty(),
         )
-        val samples = inp.samples.orEmpty()
-        val result = TripPlanner(inp.model).plan(req, inp.corridor) { seg -> Weather.conditionsFor(seg, samples) }
+        val result = TripPlanner(inp.model).plan(req, inp.corridor) { seg -> Weather.conditionsFor(seg, req.weather) }
         _ui.value = when (result) {
-            is PlanResult.Ok -> { lastRequest = req; PlanUi.Ready(result, inp.route, inp.corridor, inp.weatherNote) }
+            is PlanResult.Ok -> {
+                lastRequest = req
+                inputs = inp
+                PlanUi.Ready(result, inp.route, inp.corridor, inp.weatherNote).also { lastReady = it }
+            }
             is PlanResult.NoPath -> PlanUi.NoPath(result.gapFromKm, result.gapToKm)
         }
     }

@@ -25,6 +25,11 @@ class OrsClientTest {
         assertEquals("OpenRouteService", assertFailsWith<ApiError.Unauthorized> { ors.route(a, b) }.service)
     }
 
+    @Test fun garbageBodyIsBadResponse() = runTest {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("<html>manutenção</html>"))
+        assertFailsWith<ApiError.BadResponse> { ors.route(a, b) }
+    }
+
     @Test fun networkFailureIsNetwork() = runTest {
         server.shutdown()
         assertFailsWith<ApiError.Network> { ors.route(a, b) }

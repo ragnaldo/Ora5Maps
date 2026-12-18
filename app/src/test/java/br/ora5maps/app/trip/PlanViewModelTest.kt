@@ -101,6 +101,29 @@ class PlanViewModelTest {
         assertEquals("Sem conexão: não deu para calcular a rota", e.message); assertNotNull(e.last)
     }
 
+    @Test fun offlineAfterEditKeepsLastPlan() = runTest {
+        planAndWait(); vm.reset(); fakeOrs.error = ApiError.Network(IOException())
+        val e = planAndWait() as PlanUi.Error
+        assertEquals("Sem conexão: não deu para calcular a rota", e.message); assertNotNull(e.last)
+    }
+
+    @Test fun searchWithBadKeyTellsWhy() = runTest {
+        fakeOrs.error = ApiError.Unauthorized("OpenRouteService")
+        vm.search("Rio")
+        assertEquals("Confira a chave do OpenRouteService em Ajustes", vm.searchMessage.await { it != null })
+    }
+
+    @Test fun searchOfflineTellsWhy() = runTest {
+        fakeOrs.error = ApiError.Network(IOException())
+        vm.search("Rio")
+        assertEquals("Sem conexão: não deu para buscar o endereço", vm.searchMessage.await { it != null })
+    }
+
+    @Test fun tripCarriesPlanForecast() = runTest {
+        planAndWait(); vm.startTrip()
+        assertTrue(started!!.first.weather.isNotEmpty())
+    }
+
     @Test fun weatherFailureStillPlans() = runTest {
         fakeMeteo.error = ApiError.Network(IOException())
         assertEquals("sem previsão do tempo", (planAndWait() as PlanUi.Ready).weatherNote)

@@ -41,6 +41,15 @@ class OcmClient(
         const val SERVICE = "Open Charge Map"
         private const val DC_CURRENT = 30
 
+        /** CurrentTypeID 30 = DC; sem ele, conector só-DC ou nível 3 (carga rápida) também contam. */
+        fun isDc(currentTypeId: Int?, levelId: Int?, type: ConnectorType): Boolean = when (currentTypeId) {
+            30 -> true
+            null -> type in DC_ONLY || levelId == 3
+            else -> false
+        }
+
+        private val DC_ONLY = setOf(ConnectorType.CCS1, ConnectorType.CCS2, ConnectorType.CHADEMO)
+
         fun connectorType(id: Int?, title: String?): ConnectorType = when (id) {
             33 -> ConnectorType.CCS2
             25, 1036 -> ConnectorType.TYPE2
@@ -86,7 +95,7 @@ private class OcmPoi(
                     type = OcmClient.connectorType(c.typeId, c.type?.title),
                     kw = c.powerKw?.takeIf { it > 0 },
                     count = c.quantity ?: 1,
-                    dc = c.currentTypeId == 30,
+                    dc = OcmClient.isDc(c.currentTypeId, c.levelId, OcmClient.connectorType(c.typeId, c.type?.title)),
                 )
             },
             priceText = usageCost,
@@ -120,4 +129,5 @@ private class OcmConnection(
     @SerialName("PowerKW") val powerKw: Double? = null,
     @SerialName("Quantity") val quantity: Int? = null,
     @SerialName("CurrentTypeID") val currentTypeId: Int? = null,
+    @SerialName("LevelID") val levelId: Int? = null,
 )

@@ -38,6 +38,19 @@ class OcmClientTest {
         assertEquals(ConnectorType.GBT, b.connectors[1].type); assertEquals(false, b.operational); assertNull(b.pricePerKwh)
     }
 
+    @Test fun dcInferredWhenCurrentTypeMissing() = runTest {
+        server.enqueue(json("ocm_no_current.json"))
+        val c = client.stationsBrazil().single().connectors
+        assertTrue(c[0].dc, "CCS2 sem CurrentTypeID é DC")
+        assertFalse(c[1].dc, "Tipo 2 nível 2 é AC")
+        assertTrue(c[2].dc, "nível 3 é DC")
+    }
+
+    @Test fun garbageBodyIsBadResponse() = runTest {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("<html>manutenção</html>"))
+        assertFailsWith<ApiError.BadResponse> { client.stationsBrazil() }
+    }
+
     @Test fun ocm403IsUnauthorized() = runTest {
         server.enqueue(MockResponse().setResponseCode(403))
         assertFailsWith<ApiError.Unauthorized> { client.stationsBrazil() }

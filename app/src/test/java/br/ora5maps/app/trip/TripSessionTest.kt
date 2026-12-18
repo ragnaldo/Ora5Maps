@@ -7,6 +7,7 @@ import br.ora5maps.app.testing.TestContainer
 import br.ora5maps.app.testing.await
 import br.ora5maps.app.testing.straightRoute
 import br.ora5maps.core.api.ApiError
+import br.ora5maps.core.api.WeatherSample
 import br.ora5maps.core.energy.ConsumptionModel
 import br.ora5maps.core.plan.PlanRequest
 import br.ora5maps.core.plan.PlanResult
@@ -63,6 +64,22 @@ class TripSessionTest {
         assertEquals(0, container.orsFake.calls)
         assertEquals(332.0, r.route.distanceKm, 1.0)
         assertEquals(0.0, session.active.value!!.currentKm, 1e-9)
+    }
+
+    @Test fun replanSavesNewForecast() = runTest {
+        started()
+        session.onLocation(route.positionAt(100.0))
+        session.replanFromHere()
+        assertTrue(session.active.value!!.request.weather.isNotEmpty())
+    }
+
+    @Test fun replanOfflineKeepsOldForecast() = runTest {
+        val wet = listOf(WeatherSample(route.positionAt(200.0), 0L, 15.0, 0.0, 0.0, 5.0))
+        session.start(planned.first.copy(weather = wet), planned.second)
+        container.meteoFake.error = ApiError.Network(IOException())
+        session.onLocation(route.positionAt(100.0))
+        session.replanFromHere()
+        assertEquals(wet, session.active.value!!.request.weather)
     }
 
     @Test fun updateSocThenNextLeg() = runTest {

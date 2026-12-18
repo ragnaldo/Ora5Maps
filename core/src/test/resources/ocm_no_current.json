@@ -1,0 +1,8 @@
+[
+  {"ID": 2001, "AddressInfo": {"Title": "Posto sem corrente", "Latitude": -22.5, "Longitude": -44.7},
+   "Connections": [
+     {"ConnectionTypeID": 33, "ConnectionType": {"ID": 33, "Title": "CCS (Type 2)"}, "PowerKW": 60.0, "Quantity": 1},
+     {"ConnectionTypeID": 25, "ConnectionType": {"ID": 25, "Title": "Type 2 (Socket Only)"}, "PowerKW": 22.0, "Quantity": 1, "LevelID": 2},
+     {"ConnectionTypeID": 0, "PowerKW": 50.0, "Quantity": 1, "LevelID": 3}
+   ]}
+]

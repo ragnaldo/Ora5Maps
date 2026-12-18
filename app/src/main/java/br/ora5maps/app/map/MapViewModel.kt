@@ -40,6 +40,8 @@ data class MapUiState(
     val camera: CameraTarget,
     val operators: List<String> = emptyList(),
     val totalStations: Int = 0,
+    /** A câmera acompanha o carro até o dono arrastar o mapa. */
+    val following: Boolean = true,
 )
 
 class MapViewModel(
@@ -51,14 +53,15 @@ class MapViewModel(
 
     private val filterOverride = MutableStateFlow<StationFilter?>(null)
     private val selectedId = MutableStateFlow<String?>(null)
+    private val following = MutableStateFlow(true)
 
     val state: StateFlow<MapUiState> = combine(
         settings.settings,
         repo.all(),
         location.fixes.onStart { emit(null) },
         calibration.factor,
-        combine(filterOverride, selectedId) { f, s -> f to s },
-    ) { s, all, fix, factor, (override, selId) ->
+        combine(filterOverride, selectedId, following) { f, s, fo -> Triple(f, s, fo) },
+    ) { s, all, fix, factor, (override, selId, follow) ->
         val filter = override ?: s.filter
         val selected = selId?.let { id -> all.firstOrNull { it.id == id } }
         val car = settings.car(s)
@@ -81,6 +84,7 @@ class MapViewModel(
             camera = fix?.let { CameraTarget(it.pos, 14.0, 45.0) } ?: DEFAULT_CAMERA,
             operators = all.mapNotNull { it.operator }.filter { it.isNotBlank() }.distinct().sorted(),
             totalStations = all.size,
+            following = follow,
         )
     }.stateIn(
         viewModelScope,
@@ -101,6 +105,9 @@ class MapViewModel(
     fun toggleFavorites() = editFilter { it.copy(favoritesOnly = !it.favoritesOnly) }
     fun setOperator(name: String?) = editFilter { it.copy(operator = name) }
     fun select(id: String?) { selectedId.value = id }
+    /** O dono arrastou o mapa: a câmera para de seguir o carro. */
+    fun onUserMovedMap() { following.value = false }
+    fun recenter() { following.value = true }
 
     fun favorite(id: String) {
         val current = state.value.visible.firstOrNull { it.id == id }?.isFavorite

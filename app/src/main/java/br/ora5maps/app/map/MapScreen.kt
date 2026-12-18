@@ -63,6 +63,8 @@ data class MapActions(
     val onFavorite: (String) -> Unit = {},
     val onNavigate: (Station) -> Unit = {},
     val onLongPress: (LatLng) -> Unit = {},
+    val onRecenter: () -> Unit = {},
+    val onUserMovedMap: () -> Unit = {},
 )
 
 @Composable
@@ -89,6 +91,8 @@ fun MapScreen(container: AppContainer) {
         onFavorite = vm::favorite,
         onNavigate = { openNavigation(context, it.pos) },
         onLongPress = { manualAt = it },
+        onRecenter = vm::recenter,
+        onUserMovedMap = vm::onUserMovedMap,
     )
     MapScreenContent(state, isWide(LocalConfiguration.current.screenWidthDp), actions) { m ->
         OraMap(
@@ -97,8 +101,10 @@ fun MapScreen(container: AppContainer) {
             me = state.me,
             camera = state.camera,
             modifier = m,
+            follow = state.following,
             onStationClick = actions.onSelect,
             onLongPress = actions.onLongPress,
+            onUserMovedMap = actions.onUserMovedMap,
         )
     }
     manualAt?.let { pos ->
@@ -139,6 +145,7 @@ fun MapScreenContent(
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 map(Modifier.fillMaxSize())
                 Overlays(state, actions)
+                RecenterButton(state, actions, Modifier.align(Alignment.CenterEnd))
             }
             Surface(Modifier.width(360.dp).fillMaxHeight().testTag("station-side-panel"), color = Ora5Colors.Surface) {
                 if (state.selected != null) {
@@ -155,6 +162,7 @@ fun MapScreenContent(
         Box(Modifier.fillMaxSize()) {
             map(Modifier.fillMaxSize())
             Overlays(state, actions)
+            RecenterButton(state, actions, Modifier.align(Alignment.CenterEnd))
             if (state.selected != null) {
                 Surface(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().testTag("station-bottom-sheet"),
@@ -164,6 +172,15 @@ fun MapScreenContent(
                 ) { sheet(Modifier) }
             }
         }
+    }
+}
+
+/** Aparece depois que o dono arrasta o mapa: volta a seguir o carro. */
+@Composable
+private fun RecenterButton(state: MapUiState, actions: MapActions, modifier: Modifier) {
+    if (state.following || state.me == null) return
+    Surface(modifier.padding(12.dp), shape = RoundedCornerShape(14.dp), color = Ora5Colors.Surface, shadowElevation = 4.dp) {
+        TextButton(onClick = actions.onRecenter) { Text("Centralizar", color = Ora5Colors.Red) }
     }
 }
 
