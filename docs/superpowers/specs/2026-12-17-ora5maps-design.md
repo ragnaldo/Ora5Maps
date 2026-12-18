@@ -222,8 +222,9 @@ Maquete: canvas "Ora5Maps telas" (6 telas).
   vermelho abaixo da reserva.
 - A posição atual no mapa é o **Ora 5 em 3D**, vermelho, girando conforme a direção
   do GPS (sprites do modelo renderizados por ângulo).
-- **Foto do Ora 5** na tela Carro e no painel do carro. A imagem vem junto no app; o
-  dono pode trocar por uma foto do próprio carro.
+- **Foto do Ora 5** na tela Carro e no painel do carro. O app vem com uma ilustração
+  do carro; o dono escolhe uma foto na galeria (do próprio carro, por exemplo) para
+  substituir. Nenhuma foto de terceiros vai no app.
 
 Navegação inferior: **Mapa · Viagem · Carro · Ajustes**. Celular aberto (Fold): mapa
 à esquerda e painel à direita. Fechado: uma tela por vez.
