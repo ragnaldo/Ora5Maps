@@ -72,4 +72,11 @@ class TripProgressTest {
         val t = at(150.0)
         assertEquals(t, Json.decodeFromString<ActiveTrip>(Json.encodeToString(ActiveTrip.serializer(), t)))
     }
+
+    @Test fun minutesAt100kmh() = assertEquals(60.0, TripProgress.minutesBetween(trip(), 0.0, 100.0, model), 0.5)
+
+    @Test fun arrivalAtNextStop() {
+        val t = at(150.0)
+        assertEquals(TripProgress.estimatedSocPct(t, model) - pctFor(150.0, 245.0), TripProgress.arrivalAtNextPct(t, model), 0.5)
+    }
 }

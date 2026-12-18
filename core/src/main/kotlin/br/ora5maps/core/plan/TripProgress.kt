@@ -57,6 +57,22 @@ object TripProgress {
     fun estimatedSocPct(t: ActiveTrip, model: ConsumptionModel): Double =
         (t.socAnchorPct - pct(energyKwh(t, t.socAnchorKm, t.currentKm, model), model)).coerceIn(0.0, 100.0)
 
+    /** Minutos dirigindo entre dois km da rota (sem paradas). */
+    fun minutesBetween(t: ActiveTrip, fromKm: Double, toKm: Double, model: ConsumptionModel): Double {
+        if (toKm <= fromKm) return 0.0
+        var sum = 0.0
+        for (s in t.request.route.segments()) {
+            val a = max(fromKm, s.startKm)
+            val b = min(toKm, s.startKm + s.lengthKm)
+            if (b > a && s.lengthKm > 0) sum += model.segmentMinutes(s, t.request.load) * (b - a) / s.lengthKm
+        }
+        return sum
+    }
+
+    /** Carga prevista ao chegar na próxima parada (ou no destino, no último trecho). */
+    fun arrivalAtNextPct(t: ActiveTrip, model: ConsumptionModel): Double =
+        estimatedSocPct(t, model) - pct(energyKwh(t, t.currentKm, nextKm(t), model), model)
+
     fun nextStop(t: ActiveTrip): PlannedStop? = t.plan.stops.getOrNull(t.legIndex)
 
     private fun nextKm(t: ActiveTrip) = nextStop(t)?.routeKm ?: t.request.route.distanceKm

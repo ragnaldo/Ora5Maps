@@ -68,6 +68,8 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.work.runtime.ktx)
     implementation(libs.coroutines.android)
+    implementation(libs.car.app)
+    implementation(libs.car.app.projected)
     implementation(libs.maplibre)
     implementation(libs.play.services.location)
     debugImplementation(libs.compose.ui.tooling)
@@ -75,6 +77,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
+    testImplementation(libs.car.app.testing)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.junit)

@@ -16,10 +16,14 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 
 /** Container com falsos: ORS, Open-Meteo e OCM em memória, postos já no cache. */
-class TestContainer(route: Route = straightRoute(432.0), stationsKm: List<Double> = emptyList()) : AppContainer {
+class TestContainer(
+    route: Route = straightRoute(432.0),
+    stationsKm: List<Double> = emptyList(),
+    names: Map<Double, String> = emptyMap(),
+) : AppContainer {
     override val settings = SettingsStore(tempPrefs())
     override val calibration = CalibrationStore(tempPrefs("cal"))
-    val ocmFake = FakeOcm().apply { result = stationsKm.map { stationAt(route, it) } }
+    val ocmFake = FakeOcm().apply { result = stationsKm.map { km -> names[km]?.let { stationAt(route, km, it) } ?: stationAt(route, km) } }
     override val stations = StationRepository(testDb().stations()) { ocmFake }.also { runBlocking { it.refresh("k") } }
     override val http = OkHttpClient()
     override fun ocm(key: String) = ocmFake
