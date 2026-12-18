@@ -8,6 +8,9 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Assinatura fixa do release: a chave vem do ambiente (segredos do GitHub no Actions), nunca do repositório.
+val releaseKeystore: String? = System.getenv("ORA5_KEYSTORE_PATH")?.takeIf { it.isNotBlank() && file(it).exists() }
+
 android {
     namespace = "br.ora5maps.app"
     compileSdk = 35
@@ -16,15 +19,32 @@ android {
         applicationId = "br.ora5maps"
         minSdk = 30
         targetSdk = 35
-        versionCode = 1
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "1.0"
         // Celulares atuais (Galaxy Fold incluso) são ARM64: corta ~30 MB de bibliotecas nativas do MapLibre.
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 
+    signingConfigs {
+        create("release") {
+            if (releaseKeystore != null) {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("ORA5_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ORA5_KEY_ALIAS")
+                keyPassword = System.getenv("ORA5_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = if (releaseKeystore != null) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.warn("APK sem assinatura fixa: defina ORA5_KEYSTORE_PATH e as senhas para assinar o release.")
+                signingConfigs.getByName("debug")
+            }
         }
     }
     compileOptions {

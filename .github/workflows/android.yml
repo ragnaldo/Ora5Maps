@@ -15,9 +15,26 @@ jobs:
           java-version: 17
       - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
-      - name: Testes e APK
-        run: ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug --no-daemon
+      - name: Chave de assinatura
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/ora5maps.jks"
+            echo "ORA5_KEYSTORE_PATH=$RUNNER_TEMP/ora5maps.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sem o segredo KEYSTORE_BASE64: o APK sai com assinatura debug."
+          fi
+      - name: Testes e APK de release
+        env:
+          ORA5_KEYSTORE_PASSWORD: ${{ secrets.ORA5_KEYSTORE_PASSWORD }}
+          ORA5_KEY_ALIAS: ${{ secrets.ORA5_KEY_ALIAS }}
+          ORA5_KEY_PASSWORD: ${{ secrets.ORA5_KEY_PASSWORD }}
+        run: ./gradlew :core:test :app:testDebugUnitTest :app:assembleRelease --no-daemon
+      - name: Apagar a chave
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ora5maps.jks"
       - uses: actions/upload-artifact@v4
         with:
           name: Ora5Maps-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/release/app-release.apk
