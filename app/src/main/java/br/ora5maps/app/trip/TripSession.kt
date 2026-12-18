@@ -2,6 +2,7 @@ package br.ora5maps.app.trip
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import br.ora5maps.app.AppContainer
@@ -32,6 +33,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val KEY = stringPreferencesKey("active_trip")
+private val LAST_RAW_PER_KM = doublePreferencesKey("last_raw_kwh_per_km")
 
 /** Clima no replanejamento em viagem: sinal fraco não pode travar o painel. */
 private const val WEATHER_TIMEOUT_MS = 8_000L
@@ -79,6 +81,14 @@ class TripSession(
         store.edit { p -> if (t == null) p.remove(KEY) else p[KEY] = appJson.encodeToString(ActiveTrip.serializer(), t) }
     }
 
+    /** Guarda a previsão sem fator (kWh/km) do plano, para calibrar depois mesmo com a viagem encerrada. */
+    private suspend fun rememberPlan(plan: PlanResult.Ok) {
+        if (plan.distanceKm > 0) store.edit { it[LAST_RAW_PER_KM] = plan.rawKwhNoFactor / plan.distanceKm }
+    }
+
+    /** kWh/km previstos (sem fator pessoal) da última viagem ativa, se houve. */
+    suspend fun lastRawKwhPerKm(): Double? = store.data.first()[LAST_RAW_PER_KM]
+
     private suspend fun update(force: Boolean = true, f: suspend (ActiveTrip) -> ActiveTrip) {
         loaded.await()
         mutex.withLock {
@@ -91,7 +101,7 @@ class TripSession(
 
     suspend fun start(req: PlanRequest, plan: PlanResult.Ok) {
         loaded.await()
-        mutex.withLock { save(TripProgress.start(req, plan)) }
+        mutex.withLock { save(TripProgress.start(req, plan)); rememberPlan(plan) }
     }
 
     suspend fun onLocation(p: LatLng) {
@@ -137,7 +147,7 @@ class TripSession(
         val result = TripPlanner(model).plan(req, corridor) { seg -> Weather.conditionsFor(seg, samples.orEmpty()) }
         return when (result) {
             is PlanResult.Ok -> {
-                mutex.withLock { save(TripProgress.start(req, result)) }
+                mutex.withLock { save(TripProgress.start(req, result)); rememberPlan(result) }
                 PlanUi.Ready(result, route, corridor, samples?.let(::weatherNote) ?: MSG_NO_WEATHER)
             }
             is PlanResult.NoPath -> PlanUi.NoPath(t.currentKm + result.gapFromKm, t.currentKm + result.gapToKm)
