@@ -20,6 +20,21 @@ class OrsClientTest {
 
     @AfterTest fun stop() { Locale.setDefault(original); runCatching { server.shutdown() } }
 
+    // api.openrouteservice.org saiu do ar em 24/11/2026 (HTTP 410): tudo passou para api.heigit.org.
+    @Test fun usesHeigitHost() = assertEquals("api.heigit.org", OrsClient.DEFAULT_BASE_URL.host)
+
+    @Test fun routeUsesNewDirectionsPath() = runTest {
+        server.enqueue(json("ors_route.json"))
+        ors.route(a, b)
+        assertEquals("/openrouteservice/v2/directions/driving-car/geojson", server.takeRequest().requestUrl!!.encodedPath)
+    }
+
+    @Test fun geocodeUsesPelias() = runTest {
+        server.enqueue(json("ors_geocode.json"))
+        ors.geocode("Queluz")
+        assertEquals("/pelias/v1/search", server.takeRequest().requestUrl!!.encodedPath)
+    }
+
     @Test fun ors401IsUnauthorized() = runTest {
         server.enqueue(MockResponse().setResponseCode(401))
         assertEquals("OpenRouteService", assertFailsWith<ApiError.Unauthorized> { ors.route(a, b) }.service)

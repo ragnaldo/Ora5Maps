@@ -21,7 +21,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 class OrsClient(
     private val http: OkHttpClient,
     private val apiKey: String,
-    private val baseUrl: HttpUrl = "https://api.openrouteservice.org/".toHttpUrl(),
+    private val baseUrl: HttpUrl = DEFAULT_BASE_URL,
 ) : RouteService {
 
     override suspend fun route(from: LatLng, to: LatLng): Route {
@@ -35,7 +35,7 @@ class OrsClient(
             put("instructions", true)
         }.toString()
         val req = Request.Builder()
-            .url(baseUrl.newBuilder().addPathSegments("v2/directions/driving-car/geojson").build())
+            .url(baseUrl.newBuilder().addPathSegments("openrouteservice/v2/directions/driving-car/geojson").build())
             .header("Authorization", apiKey)
             .header("Accept", "application/json, application/geo+json")
             .post(body.toRequestBody("application/json".toMediaType()))
@@ -57,7 +57,7 @@ class OrsClient(
 
     override suspend fun geocode(text: String): List<Place> {
         val url = baseUrl.newBuilder()
-            .addPathSegments("geocode/search")
+            .addPathSegments("pelias/v1/search")
             .addQueryParameter("api_key", apiKey)
             .addQueryParameter("text", text)
             .addQueryParameter("boundary.country", "BR")
@@ -73,6 +73,8 @@ class OrsClient(
     }
 
     companion object {
+        /** api.openrouteservice.org saiu do ar em 24/11/2026; a mesma chave vale aqui. */
+        val DEFAULT_BASE_URL: HttpUrl = "https://api.heigit.org/".toHttpUrl()
         const val SERVICE = "OpenRouteService"
         const val DEFAULT_SPEED_KMH = 50.0
     }
