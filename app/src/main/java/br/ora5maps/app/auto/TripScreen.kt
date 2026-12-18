@@ -137,22 +137,27 @@ class TripScreen(carContext: CarContext, private val deps: CarDeps) : Screen(car
                     .addText(CarText.stopLine(TripProgress.kmToNext(t).roundToInt(), Fmt.hhmm(etaNext), (stop.connector.kw ?: 0.0).roundToInt()))
                     .build(),
             )
+            val arriveText = CarText.arrive(arrive.roundToInt())
             pane.addRow(
-                Row.Builder().setTitle(CarText.arrive(arrive.roundToInt()))
-                    .addText(CarText.charge(stop.targetSocPct.roundToInt(), stop.chargeMinutes.roundToInt()))
-                    .addText(if (below) CarText.red(CarText.belowReserve) else "Recarga ${Fmt.brl(stop.cost)}")
+                Row.Builder().setTitle(CarText.atStop)
+                    .addText(if (below) CarText.withBelowReserve(arriveText) else arriveText)
+                    .addText("${CarText.charge(stop.targetSocPct.roundToInt(), stop.chargeMinutes.roundToInt())} · ${Fmt.brl(stop.cost)}")
                     .build(),
             )
             pane.addRow(
-                Row.Builder().setTitle(CarText.destination(Fmt.hhmm(destEta), t.plan.arrivalSocPct.roundToInt()))
+                Row.Builder().setTitle(CarText.destinationTitle)
+                    .addText(CarText.destination(Fmt.hhmm(destEta), t.plan.arrivalSocPct.roundToInt()))
                     .addText("${Fmt.km(routeEnd - t.currentKm)} até o destino")
                     .build(),
             )
         } else {
-            val dest = Row.Builder().setTitle(CarText.destination(Fmt.hhmm(etaNext), arrive.roundToInt()))
-                .addText("${Fmt.km(TripProgress.kmToNext(t))} até o destino")
-            if (below) dest.addText(CarText.red(CarText.belowReserve))
-            pane.addRow(dest.build())
+            val left = "${Fmt.km(TripProgress.kmToNext(t))} até o destino"
+            pane.addRow(
+                Row.Builder().setTitle(CarText.destinationTitle)
+                    .addText(CarText.destination(Fmt.hhmm(etaNext), arrive.roundToInt()))
+                    .addText(if (below) CarText.withBelowReserve(left) else left)
+                    .build(),
+            )
         }
 
         val navTitle = if (stop != null) "Navegar até a parada" else "Navegar até o destino"

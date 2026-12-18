@@ -8,6 +8,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
 class SocScreenTest {
@@ -19,8 +20,13 @@ class SocScreenTest {
 
     @Test fun socGridUpdatesSession() = runTest {
         val deps = f.deps()
-        val item = gridItems(SocScreen(f.carContext, deps).onGetTemplate()).first { it.title.toString() == "40%" }
+        val screens = f.carContext.getCarService(androidx.car.app.testing.TestScreenManager::class.java)
+        androidx.car.app.testing.ScreenController(TripScreen(f.carContext, deps)).moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        val soc = SocScreen(f.carContext, deps)
+        androidx.car.app.testing.ScreenController(soc).moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        val item = gridItems(soc.onGetTemplate()).first { it.title.toString() == "40%" }
         click(item.onClickDelegate!!)
+        assertTrue(soc in screens.screensRemoved, "a grade fecha depois do toque")
         assertEquals(40.0, deps.session.active.await { it?.socAnchorPct == 40.0 }!!.socAnchorPct)
     }
 }

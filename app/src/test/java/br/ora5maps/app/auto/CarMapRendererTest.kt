@@ -12,6 +12,7 @@ import br.ora5maps.core.route.positionAt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
+import android.graphics.Rect
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
@@ -44,6 +45,15 @@ class CarMapRendererTest {
         assertTrue(fell); assertTrue(r.fellBack)
     }
 
+    @Test fun carCenteredInVisibleArea() = runTest {
+        var seen: MapProjection? = null
+        val r = CarMapRenderer(f.carContext, snapshot = { p -> seen = p; null }).apply { frame = { testFrame() } }
+        r.onVisibleAreaChanged(Rect(400, 0, 800, 480))
+        r.renderOnce()
+        val (x, _) = seen!!.toPixel(testFrame().me)
+        assertEquals(600f, x, 1f)
+    }
+
     @Test fun successResetsFailures() = runTest {
         var ok = false
         val r = CarMapRenderer(f.carContext, snapshot = { if (ok) Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888) else null })
@@ -51,6 +61,15 @@ class CarMapRendererTest {
         repeat(2) { r.renderOnce() }
         ok = true; r.renderOnce()
         assertEquals(0, r.failures)
+    }
+
+    @Test fun ownMapOffSkipsSnapshots() = runTest {
+        var calls = 0
+        val r = CarMapRenderer(f.carContext, snapshot = { calls++; null }).apply { frame = { testFrame() } }
+        val base = f.deps()
+        CarDeps(base.session, MutableStateFlow(AppSettings(carMapOwn = false)), base.model, base.stations, base.me, now = base.now, map = r)
+        repeat(3) { r.renderOnce() }
+        assertEquals(0, calls); assertEquals(0, r.failures)
     }
 
     @Test fun ownMapOffUsesAutoPins() {

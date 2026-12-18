@@ -12,7 +12,11 @@ object CarText {
     fun stopLine(km: Int, eta: String, kw: Int) = "$km km · chegada $eta · CCS2 $kw kW"
     fun arrive(pct: Int) = "Chega com $pct%"
     fun charge(target: Int, min: Int) = "Carregar até $target% · $min min"
-    fun destination(eta: String, pct: Int) = "Destino $eta · chega com $pct%"
+    fun destination(eta: String, pct: Int) = "Chegada $eta · chega com $pct%"
+
+    /** Títulos fixos: o host conta título novo como outra tela (limite de passos). */
+    const val atStop = "Na parada"
+    const val destinationTitle = "Destino"
     const val belowReserve = "abaixo da reserva"
     const val noTrip = "Nenhuma viagem ativa. Planeje no celular."
     const val askReplan = "Carga abaixo do previsto: replanejar?"

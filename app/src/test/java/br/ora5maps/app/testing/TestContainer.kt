@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 
+/** Relógio fixo dos testes (18/12/2026). */
+const val TEST_NOW = 1_797_588_000_000L
+
 /** Container com falsos: ORS, Open-Meteo e OCM em memória, postos já no cache. */
 class TestContainer(
     route: Route = straightRoute(432.0),
@@ -33,5 +36,5 @@ class TestContainer(
     override val meteo = meteoFake
     val locationFlow = MutableStateFlow<Fix?>(null)
     override val location = object : LocationSource { override val fixes = locationFlow }
-    override val trip: TripSession by lazy { TripSession(tempPrefs("trip"), this) }
+    override val trip: TripSession by lazy { TripSession(tempPrefs("trip"), this, now = { TEST_NOW }) }
 }

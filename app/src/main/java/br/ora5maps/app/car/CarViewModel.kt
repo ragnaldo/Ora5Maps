@@ -100,7 +100,7 @@ class CarViewModel(
             val s = settings.settings.first()
             val car = settings.car(s)
             val perKm = trip.active.value?.plan?.let { p -> if (p.distanceKm > 0) p.rawKwhNoFactor / p.distanceKm else null }
-                ?: trip.lastRawKwhPerKm()
+                ?: trip.lastRawKwhPerKm(now())
                 ?: car.baseKwhPerKm
             val predicted = input.km * perKm
             val t = now()

@@ -148,6 +148,18 @@ class PlanViewModelTest {
         assertEquals(90.0, r.result.stops.single().targetSocPct, 1e-6)
     }
 
+    @Test fun setTargetKeepsSwappedStop() = runTest {
+        val r0 = planAndWait(f = form.copy(socPct = 65.0)) as PlanUi.Ready
+        val ids = r0.result.stops.map { it.station.id }
+        assertEquals(2, ids.size, "plano base: $ids")
+        val other = listOf("s180", "s220", "s245", "s300").first { it !in ids }
+        vm.swapStop(1, other)
+        vm.ui.await { it is PlanUi.Ready && it.result.stops.any { s -> s.station.id == other } }
+        vm.setTarget(ids[0], 90.0)
+        val r = vm.ui.await { it is PlanUi.Ready && it.result.stops.any { s -> s.targetSocPct > 89.9 } } as PlanUi.Ready
+        assertTrue(r.result.stops.any { it.station.id == other }, "troca desfeita: ${r.result.stops.map { it.station.id }}")
+    }
+
     @Test fun startTripAndMapsLink() = runTest {
         planAndWait()
         vm.startTrip()

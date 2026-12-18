@@ -77,6 +77,10 @@ class CarMapRenderer(
     }
 
     var frame: () -> MapFrame? = { null }
+
+    /** Mapa próprio ligado em Ajustes; desligado, nada de snapshot (economiza rede e bateria). */
+
+    var enabled: () -> Boolean = { true }
     var onFallback: () -> Unit = {}
     var failures = 0
         private set
@@ -128,11 +132,18 @@ class CarMapRenderer(
 
     /** Um ciclo: snapshot + desenho. Três falhas seguidas ligam o modo de pinos do Android Auto. */
     suspend fun renderOnce() {
+        if (!enabled()) return
         val f = frame() ?: return
         val w = if (width > 0) width else DEFAULT_W
         val h = if (height > 0) height else DEFAULT_H
         val ratio = dpi / 160f
-        val proj = MapProjection(f.me, f.zoom, w, h, (512 * ratio).toInt())
+        // O carro fica no meio da área que o painel do Android Auto não cobre.
+        val v = visible?.takeIf { !it.isEmpty }
+        val proj = MapProjection(
+            f.me, f.zoom, w, h, (512 * ratio).toInt(),
+            anchorX = v?.exactCenterX()?.toDouble() ?: (w / 2.0),
+            anchorY = v?.exactCenterY()?.toDouble() ?: (h / 2.0),
+        )
         val bmp = try { snapshot(proj) } catch (e: Exception) { null }
         if (bmp == null) {
             failures++

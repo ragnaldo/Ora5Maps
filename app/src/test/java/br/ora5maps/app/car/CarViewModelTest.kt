@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import br.ora5maps.app.testing.MainDispatcherRule
+import br.ora5maps.app.testing.TEST_NOW
 import br.ora5maps.app.testing.TestContainer
 import br.ora5maps.app.testing.await
 import br.ora5maps.app.testing.straightRoute
@@ -30,7 +31,7 @@ class CarViewModelTest {
 
     private val container = TestContainer()
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-    private val vm by lazy { CarViewModel(container.settings, container.calibration, container.trip, context, now = { 1_797_588_000_000L }) }
+    private val vm by lazy { CarViewModel(container.settings, container.calibration, container.trip, context, now = { TEST_NOW }) }
 
     @Test fun todayKmUsesFactor() = runTest {
         container.calibration.add(TripRecord(1, 100.0, 100.0, 104.0))
@@ -60,6 +61,17 @@ class CarViewModelTest {
         val r = container.calibration.records.first().single()
         assertEquals(20.0, r.predictedKwh, 1e-6)
         assertEquals(58.3 * 0.30, r.actualKwh, 1e-6)
+    }
+
+    @Test fun oldTripIsNotABaseline() = runTest {
+        val route = straightRoute(200.0)
+        val plan = PlanResult.Ok(emptyList(), 40.0, 0L, 200.0, 120.0, 0.0, 120.0, 40.0, 0.0, 20.0, listOf(SocPoint(0.0, 80.0)), rawKwhNoFactor = 40.0)
+        container.trip.start(PlanRequest(route, 80.0, departureEpochMs = 0L), plan)
+        container.trip.stop()
+        val dayLater = CarViewModel(container.settings, container.calibration, container.trip, context, now = { TEST_NOW + 25 * 3_600_000L })
+        dayLater.registerTrip(RegisterInput.Soc(100.0, 80.0, 50.0))
+        dayLater.ui.await { it.trips == 1 }
+        assertEquals(100.0 * 58.3 / 349.0, container.calibration.records.first().single().predictedKwh, 1e-6)
     }
 
     @Test fun editOnlyChangesCurrentVersion() = runTest {

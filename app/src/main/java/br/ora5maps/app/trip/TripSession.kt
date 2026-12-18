@@ -3,6 +3,7 @@ package br.ora5maps.app.trip
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import br.ora5maps.app.AppContainer
@@ -26,14 +27,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val KEY = stringPreferencesKey("active_trip")
 private val LAST_RAW_PER_KM = doublePreferencesKey("last_raw_kwh_per_km")
+private val LAST_RAW_AT = longPreferencesKey("last_raw_at")
+
+/** Base da calibração vale por um dia: depois disso a viagem registrada pode ser outra. */
+private const val BASELINE_MAX_AGE_MS = 24 * 3_600_000L
 
 /** Clima no replanejamento em viagem: sinal fraco não pode travar o painel. */
 private const val WEATHER_TIMEOUT_MS = 8_000L
@@ -53,7 +60,7 @@ fun activeTripLine(t: ActiveTrip): String {
 class TripSession(
     private val store: DataStore<Preferences>,
     private val container: AppContainer,
-    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val _active = MutableStateFlow<ActiveTrip?>(null)
@@ -83,11 +90,18 @@ class TripSession(
 
     /** Guarda a previsão sem fator (kWh/km) do plano, para calibrar depois mesmo com a viagem encerrada. */
     private suspend fun rememberPlan(plan: PlanResult.Ok) {
-        if (plan.distanceKm > 0) store.edit { it[LAST_RAW_PER_KM] = plan.rawKwhNoFactor / plan.distanceKm }
+        if (plan.distanceKm > 0) store.edit {
+            it[LAST_RAW_PER_KM] = plan.rawKwhNoFactor / plan.distanceKm
+            it[LAST_RAW_AT] = now()
+        }
     }
 
-    /** kWh/km previstos (sem fator pessoal) da última viagem ativa, se houve. */
-    suspend fun lastRawKwhPerKm(): Double? = store.data.first()[LAST_RAW_PER_KM]
+    /** kWh/km previstos (sem fator pessoal) da última viagem ativa, se ela foi há menos de um dia de [atMs]. */
+    suspend fun lastRawKwhPerKm(atMs: Long): Double? {
+        val p = store.data.first()
+        val at = p[LAST_RAW_AT] ?: return null
+        return p[LAST_RAW_PER_KM]?.takeIf { atMs - at in 0..BASELINE_MAX_AGE_MS }
+    }
 
     private suspend fun update(force: Boolean = true, f: suspend (ActiveTrip) -> ActiveTrip) {
         loaded.await()
@@ -114,6 +128,9 @@ class TripSession(
         update { TripProgress.onSocUpdate(it, pct, m) }
     }
 
+    /** Para telas que fecham logo após o toque: a gravação não depende da tela. */
+    fun updateSocLater(pct: Double) { scope.launch { updateSoc(pct) } }
+
     suspend fun nextLeg() = update { TripProgress.nextLeg(it) }
 
     /**
@@ -127,7 +144,8 @@ class TripSession(
         val car = container.settings.car(s)
         val model = model()
         val route = t.request.route.sliceFrom(t.currentKm)
-        val corridor = corridor(route, container.stations.all().first(), car, s.filter)
+        val all = container.stations.all().first()
+        val corridor = withContext(Dispatchers.Default) { corridor(route, all, car, s.filter) }
         val departure = now()
         val samples = withTimeoutOrNull(WEATHER_TIMEOUT_MS) {
             try {
@@ -145,7 +163,9 @@ class TripSession(
             priceAcPerKwh = s.priceAc,
             weather = samples ?: t.request.weather,
         )
-        val result = TripPlanner(model).plan(req, corridor) { seg -> Weather.conditionsFor(seg, req.weather) }
+        val result = withContext(Dispatchers.Default) {
+            TripPlanner(model).plan(req, corridor) { seg -> Weather.conditionsFor(seg, req.weather) }
+        }
         return when (result) {
             is PlanResult.Ok -> {
                 mutex.withLock { save(TripProgress.start(req, result)); rememberPlan(result) }

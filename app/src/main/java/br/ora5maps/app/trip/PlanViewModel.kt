@@ -22,6 +22,7 @@ import br.ora5maps.core.route.Route
 import br.ora5maps.core.station.CorridorStation
 import br.ora5maps.core.station.corridor
 import br.ora5maps.core.weather.Weather
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** Dados do formulário. Origem `null` = minha localização; partida `null` = agora. */
@@ -152,14 +154,15 @@ class PlanViewModel(
             } catch (e: ApiError) {
                 null
             }
-            val corridor = corridor(route, stations.all().first(), car, s.filter)
+            val all = stations.all().first()
+            val corridor = withContext(Dispatchers.Default) { corridor(route, all, car, s.filter) }
             val note = samples?.let(::weatherNote) ?: MSG_NO_WEATHER
             val inp = Inputs(form, s, model, route, corridor, samples, departure, note)
             replan(inp, required = emptySet(), overrides = emptyMap())
         }
     }
 
-    private fun replan(inp: Inputs, required: Set<String>, overrides: Map<String, Double>) {
+    private suspend fun replan(inp: Inputs, required: Set<String>, overrides: Map<String, Double>) {
         val f = inp.form
         val req = PlanRequest(
             route = inp.route,
@@ -174,7 +177,10 @@ class PlanViewModel(
             targetOverrides = overrides,
             weather = inp.samples.orEmpty(),
         )
-        val result = TripPlanner(inp.model).plan(req, inp.corridor) { seg -> Weather.conditionsFor(seg, req.weather) }
+        // Busca do planejador fora da thread da tela.
+        val result = withContext(Dispatchers.Default) {
+            TripPlanner(inp.model).plan(req, inp.corridor) { seg -> Weather.conditionsFor(seg, req.weather) }
+        }
         _ui.value = when (result) {
             is PlanResult.Ok -> {
                 lastRequest = req
@@ -192,14 +198,15 @@ class PlanViewModel(
         val ids = ready.result.stops.map { it.station.id }.toMutableList()
         if (stopIndex !in ids.indices) return
         ids[stopIndex] = stationId
-        replan(inp, ids.toSet(), lastRequest?.targetOverrides.orEmpty())
+        viewModelScope.launch { replan(inp, ids.toSet(), lastRequest?.targetOverrides.orEmpty()) }
     }
 
-    /** Carga alvo escolhida pelo dono num posto. */
+    /** Carga alvo escolhida pelo dono num posto; as paradas atuais (inclusive trocadas) ficam. */
     fun setTarget(stationId: String, pct: Double) {
         val inp = inputs ?: return
+        val current = lastReady?.result?.stops?.map { it.station.id }.orEmpty().toSet()
         val overrides = lastRequest?.targetOverrides.orEmpty() + (stationId to pct.coerceIn(0.0, 100.0))
-        replan(inp, setOf(stationId), overrides)
+        viewModelScope.launch { replan(inp, current + stationId, overrides) }
     }
 
     fun startTrip() {

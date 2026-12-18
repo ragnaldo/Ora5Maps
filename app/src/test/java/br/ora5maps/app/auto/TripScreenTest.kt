@@ -7,6 +7,8 @@ import br.ora5maps.app.testing.MainDispatcherRule
 import br.ora5maps.app.testing.await
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
+import androidx.car.app.model.PaneTemplate
+import br.ora5maps.core.route.positionAt
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
@@ -21,9 +23,17 @@ class TripScreenTest {
         val texts = paneTexts(TripScreen(f.carContext, f.deps()).onGetTemplate())
         assertTrue(texts.contains("Próxima parada: Eletroposto Queluz/SP"), "$texts")
         assertTrue(texts.any { it.startsWith("Chega com ") })
-        assertTrue(texts.any { it.startsWith("Carregar até ") && it.endsWith(" min") })
-        assertTrue(texts.any { it.startsWith("Destino ") })
+        assertTrue(texts.any { it.startsWith("Carregar até ") && it.contains(" min · R$ ") }, "$texts")
+        assertTrue(texts.contains("Destino"), "$texts")
         assertTrue(texts.any { it.matches(Regex("95 km · chegada \\d\\d:\\d\\d · CCS2 120 kW")) }, "$texts")
+    }
+
+    @Test fun rowTitlesStayWhileDriving() {
+        val deps = f.deps(activeAtKm = 150.0)
+        fun titles() = (unwrap(TripScreen(f.carContext, deps).onGetTemplate()) as PaneTemplate).pane.rows.map { it.title.toString() }
+        val before = titles()
+        runBlocking { deps.session.onLocation(f.route.positionAt(160.0)) }
+        assertEquals(before, titles(), "o host conta título novo como outra tela")
     }
 
     @Test fun noActiveTripMessage() =

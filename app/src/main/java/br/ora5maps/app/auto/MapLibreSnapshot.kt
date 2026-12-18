@@ -18,20 +18,30 @@ private const val SNAPSHOT_TIMEOUT_MS = 15_000L
 
 /** Imagem do mapa (estilo liberty do OpenFreeMap) para a área da projeção. `null` se falhar. */
 class MapLibreSnapshot(private val context: Context) : suspend (MapProjection) -> Bitmap? {
+    private var current: MapSnapshotter? = null
+    private var lastRatio = 0f
+
     override suspend fun invoke(proj: MapProjection): Bitmap? = withContext(Dispatchers.Main) {
         MapLibre.getInstance(context)
         val ratio = proj.tileSize / 512f
-        val opts = MapSnapshotter.Options((proj.widthPx / ratio).toInt(), (proj.heightPx / ratio).toInt())
-            .withStyleBuilder(Style.Builder().fromUri(MAP_STYLE_URL))
-            .withCameraPosition(
-                CameraPosition.Builder()
-                    .target(org.maplibre.android.geometry.LatLng(proj.center.lat, proj.center.lon))
-                    .zoom(proj.zoom)
-                    .build(),
-            )
-            .withPixelRatio(ratio)
-            .withLogo(false)
-        val snapshotter = MapSnapshotter(context, opts)
+        val w = (proj.widthPx / ratio).toInt()
+        val h = (proj.heightPx / ratio).toInt()
+        val camera = CameraPosition.Builder()
+            .target(proj.middle().let { org.maplibre.android.geometry.LatLng(it.lat, it.lon) })
+            .zoom(proj.zoom)
+            .build()
+        // Um snapshotter só, reaproveitado: criar um por quadro refaz o contexto de desenho e o estilo.
+        val snapshotter = current?.takeIf { lastRatio == ratio }?.apply {
+            setSize(w, h)
+            setCameraPosition(camera)
+        } ?: MapSnapshotter(
+            context,
+            MapSnapshotter.Options(w, h)
+                .withStyleBuilder(Style.Builder().fromUri(MAP_STYLE_URL))
+                .withCameraPosition(camera)
+                .withPixelRatio(ratio)
+                .withLogo(false),
+        ).also { current = it; lastRatio = ratio }
         withTimeoutOrNull(SNAPSHOT_TIMEOUT_MS) {
             suspendCancellableCoroutine { cont ->
                 cont.invokeOnCancellation { snapshotter.cancel() }

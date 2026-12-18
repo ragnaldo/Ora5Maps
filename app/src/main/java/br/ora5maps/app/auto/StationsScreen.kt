@@ -27,7 +27,6 @@ import br.ora5maps.core.plan.TripProgress
 import br.ora5maps.core.route.positionAt
 import br.ora5maps.core.station.Station
 import br.ora5maps.core.station.bestConnectorFor
-import br.ora5maps.core.station.corridor
 import br.ora5maps.core.station.matches
 import kotlin.math.roundToInt
 
@@ -59,7 +58,7 @@ class StationsScreen(carContext: CarContext, private val deps: CarDeps, private 
         val m = deps.model.value
         val est = TripProgress.estimatedSocPct(t, m)
         val reserve = t.request.reservePct
-        return corridor(t.request.route, deps.stations.value, m.car, deps.settings.value.filter)
+        return deps.corridorFor(t)
             .filter { it.routeKm > t.currentKm }
             .take(MAX_ROWS)
             .map { c ->

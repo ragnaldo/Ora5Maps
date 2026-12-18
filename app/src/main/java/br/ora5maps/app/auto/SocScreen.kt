@@ -9,9 +9,7 @@ import androidx.car.app.model.GridTemplate
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.Template
 import androidx.core.graphics.drawable.IconCompat
-import androidx.lifecycle.lifecycleScope
 import br.ora5maps.app.R
-import kotlinx.coroutines.launch
 
 /** "Atualizar %": a carga real em um toque, sem digitar. */
 class SocScreen(carContext: CarContext, private val deps: CarDeps) : Screen(carContext) {
@@ -21,10 +19,9 @@ class SocScreen(carContext: CarContext, private val deps: CarDeps) : Screen(carC
         (1..10).map { it * 10 }.forEach { pct ->
             items.addItem(
                 GridItem.Builder().setTitle("$pct%").setImage(icon).setOnClickListener {
-                    lifecycleScope.launch {
-                        deps.session.updateSoc(pct.toDouble())
-                        screenManager.pop()
-                    }
+                    // Fecha na hora, na thread principal; a gravação segue no escopo da sessão.
+                    deps.session.updateSocLater(pct.toDouble())
+                    screenManager.pop()
                 }.build(),
             )
         }
