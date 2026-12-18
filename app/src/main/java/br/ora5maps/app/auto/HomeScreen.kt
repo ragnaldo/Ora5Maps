@@ -7,7 +7,9 @@ import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Row
 import androidx.car.app.model.Template
+import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import br.ora5maps.app.trip.activeTripLine
@@ -19,6 +21,9 @@ import kotlinx.coroutines.launch
 /** Início: "Viagem ativa", "Postos perto" e, com viagem, "Postos na rota". */
 class HomeScreen(carContext: CarContext, private val deps: CarDeps) : Screen(carContext) {
     init {
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) { deps.map?.frame = { null } }
+        })
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 deps.session.active.map { it != null }.distinctUntilChanged().drop(1).collect { invalidate() }

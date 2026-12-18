@@ -3,8 +3,11 @@ package br.ora5maps.app.auto
 import android.content.Intent
 import androidx.car.app.CarAppService
 import androidx.car.app.Screen
+import androidx.car.app.ScreenManager
 import androidx.car.app.Session
 import androidx.car.app.validation.HostValidator
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import br.ora5maps.app.Ora5App
 
@@ -20,6 +23,13 @@ class Ora5CarAppService : CarAppService() {
 class Ora5Session : Session() {
     override fun onCreateScreen(intent: Intent): Screen {
         val container = (carContext.applicationContext as Ora5App).container
-        return HomeScreen(carContext, CarDeps.from(container, lifecycleScope))
+        val renderer = CarMapRenderer(carContext, MapLibreSnapshot(carContext))
+        // Três falhas seguidas do mapa próprio: a tela atual passa para os pinos do Android Auto.
+        renderer.onFallback = { carContext.getCarService(ScreenManager::class.java).top.invalidate() }
+        renderer.start(lifecycleScope)
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) = renderer.stop()
+        })
+        return HomeScreen(carContext, CarDeps.from(container, lifecycleScope, renderer))
     }
 }

@@ -4,18 +4,27 @@ import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.model.Action
 import androidx.car.app.model.CarColor
+import androidx.car.app.model.CarLocation
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.MessageTemplate
+import androidx.car.app.model.Metadata
 import androidx.car.app.model.Pane
 import androidx.car.app.model.PaneTemplate
+import androidx.car.app.model.Place
+import androidx.car.app.model.PlaceListMapTemplate
+import androidx.car.app.model.PlaceMarker
 import androidx.car.app.model.Row
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.MapController
 import androidx.car.app.navigation.model.MapWithContentTemplate
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import br.ora5maps.app.ui.Fmt
 import br.ora5maps.core.geo.Geo
+import br.ora5maps.core.geo.LatLng
 import br.ora5maps.core.plan.TripProgress
+import br.ora5maps.core.route.positionAt
 import br.ora5maps.core.station.Station
 import br.ora5maps.core.station.bestConnectorFor
 import br.ora5maps.core.station.corridor
@@ -28,57 +37,93 @@ private const val MAX_ROWS = 6
 class StationsScreen(carContext: CarContext, private val deps: CarDeps, private val mode: Mode) : Screen(carContext) {
     enum class Mode { NEAR, ROUTE }
 
-    private fun row(s: Station, distanceKm: Double, line: CharSequence) =
-        Row.Builder().setTitle(s.name)
-            .addText("${CarText.place(s)} · ${Fmt.km(distanceKm)}")
-            .addText(line)
-            .setBrowsable(true)
-            .setOnClickListener { screenManager.push(StationScreen(carContext, s)) }
-            .build()
+    private class Entry(val station: Station, val distanceKm: Double, val line: CharSequence, val color: Int)
 
-    private fun routeRows(list: ItemList.Builder): Boolean {
-        val t = deps.session.active.value ?: return false
-        val m = deps.model.value
-        val s = deps.settings.value
-        val est = TripProgress.estimatedSocPct(t, m)
-        corridor(t.request.route, deps.stations.value, m.car, s.filter)
-            .filter { it.routeKm > t.currentKm }
-            .take(MAX_ROWS)
-            .forEach { c ->
-                val arrival = est - TripProgress.energyKwh(t, t.currentKm, c.routeKm, m) / m.car.usableKwh * 100.0
-                val base = "${Fmt.connector(c.connector.type)} ${Fmt.kw(c.connector.kw ?: 0.0)} · chega com ${arrival.roundToInt()}%"
-                val line = if (arrival < t.request.reservePct) CarText.withBelowReserve(base) else base
-                list.addItem(row(c.station, c.routeKm - t.currentKm + c.offsetKm, line))
+    init {
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                deps.map?.frame = ::mapFrame
+                deps.map?.markDirty()
             }
-        return true
+        })
     }
 
-    private fun nearRows(list: ItemList.Builder): Boolean {
-        val me = deps.me.value ?: return false
-        val s = deps.settings.value
+    /** Onde o carro está: GPS, ou o km atual da viagem. */
+    private fun here(): LatLng? =
+        deps.me.value ?: deps.session.active.value?.let { it.request.route.positionAt(it.currentKm) }
+
+    private fun entries(): List<Entry>? = if (mode == Mode.ROUTE) routeEntries() else nearEntries()
+
+    private fun routeEntries(): List<Entry>? {
+        val t = deps.session.active.value ?: return null
+        val m = deps.model.value
+        val est = TripProgress.estimatedSocPct(t, m)
+        val reserve = t.request.reservePct
+        return corridor(t.request.route, deps.stations.value, m.car, deps.settings.value.filter)
+            .filter { it.routeKm > t.currentKm }
+            .take(MAX_ROWS)
+            .map { c ->
+                val arrival = est - TripProgress.energyKwh(t, t.currentKm, c.routeKm, m) / m.car.usableKwh * 100.0
+                val base = "${Fmt.connector(c.connector.type)} ${Fmt.kw(c.connector.kw ?: 0.0)} · chega com ${arrival.roundToInt()}%"
+                val line = if (arrival < reserve) CarText.withBelowReserve(base) else base
+                Entry(c.station, c.routeKm - t.currentKm + c.offsetKm, line, PinColor.forArrival(arrival, reserve))
+            }
+    }
+
+    private fun nearEntries(): List<Entry>? {
+        val me = here() ?: return null
+        val f = deps.settings.value.filter
         val car = deps.model.value.car
-        deps.stations.value
-            .filter { it.matches(s.filter) }
+        return deps.stations.value
+            .filter { it.matches(f) }
             .map { it to Geo.distanceKm(me, it.pos) }
             .sortedBy { it.second }
             .take(MAX_ROWS)
-            .forEach { (st, km) ->
-                val c = st.bestConnectorFor(car, s.filter)
+            .map { (st, km) ->
+                val c = st.bestConnectorFor(car, f)
                 val line = c?.let { "${Fmt.connector(it.type)} ${it.kw?.let(Fmt::kw) ?: "potência desconhecida"}" } ?: "conector desconhecido"
-                list.addItem(row(st, km, line))
+                Entry(st, km, line, PinColor.GREEN)
             }
-        return true
+    }
+
+    private fun mapFrame(): MapFrame? {
+        val me = here() ?: return null
+        val pins = entries().orEmpty().mapIndexed { i, e -> Pin(e.station.pos, "${i + 1}", e.color) }
+        val heading = deps.session.active.value?.let { t ->
+            Geo.bearingDeg(t.request.route.positionAt(t.currentKm), t.request.route.positionAt(t.currentKm + 0.3)).toFloat()
+        } ?: deps.bearing.value ?: 0f
+        return MapFrame(deps.session.active.value, me, heading, pins, zoom = 9.0)
+    }
+
+    private fun row(e: Entry, index: Int, withPlace: Boolean): Row {
+        val b = Row.Builder().setTitle(e.station.name)
+            .addText("${CarText.place(e.station)} · ${Fmt.km(e.distanceKm)}")
+            .addText(e.line)
+            .setBrowsable(true)
+            .setOnClickListener { screenManager.push(StationScreen(carContext, e.station)) }
+        if (withPlace) {
+            val color = when (e.color) { PinColor.RED -> CarColor.RED; PinColor.AMBER -> CarColor.YELLOW; else -> CarColor.GREEN }
+            val marker = PlaceMarker.Builder().setLabel("${index + 1}").setColor(color).build()
+            b.setMetadata(Metadata.Builder().setPlace(Place.Builder(CarLocation.create(e.station.pos.lat, e.station.pos.lon)).setMarker(marker).build()).build())
+        }
+        return b.build()
     }
 
     override fun onGetTemplate(): Template {
         val title = if (mode == Mode.ROUTE) "Postos na rota" else "Postos perto"
-        val list = ItemList.Builder().setNoItemsMessage("Nenhum posto compatível")
-        val ok = if (mode == Mode.ROUTE) routeRows(list) else nearRows(list)
-        if (!ok) {
-            val msg = if (mode == Mode.ROUTE) CarText.noTrip else "Sem localização no momento"
-            return MessageTemplate.Builder(msg).setTitle(title).setHeaderAction(Action.BACK).build()
+        val list = entries()
+            ?: return MessageTemplate.Builder(if (mode == Mode.ROUTE) CarText.noTrip else "Sem localização no momento")
+                .setTitle(title).setHeaderAction(Action.BACK).build()
+        val own = deps.ownMap()
+        val items = ItemList.Builder().setNoItemsMessage("Nenhum posto compatível")
+        list.forEachIndexed { i, e -> items.addItem(row(e, i, withPlace = !own)) }
+        if (!own) {
+            // Pinos desenhados pelo Android Auto (sem o carro 3D).
+            val b = PlaceListMapTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK).setItemList(items.build())
+            here()?.let { b.setAnchor(Place.Builder(CarLocation.create(it.lat, it.lon)).build()) }
+            return b.build()
         }
-        val content = ListTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK).setSingleList(list.build()).build()
+        val content = ListTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK).setSingleList(items.build()).build()
         return MapWithContentTemplate.Builder()
             .setContentTemplate(content)
             .setMapController(MapController.Builder().build())
