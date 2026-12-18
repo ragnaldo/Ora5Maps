@@ -198,12 +198,13 @@ class PlanViewModel(
     }
 
     fun reset() { _ui.value = PlanUi.Idle }
+}
 
-    private fun weatherNote(samples: List<WeatherSample>): String {
-        if (samples.isEmpty()) return MSG_NO_WEATHER
-        val t = samples.map { it.tempC }
-        val rain = samples.any { it.precipMm >= Weather.RAIN_MM }
-        val temp = if (t.max() - t.min() < 2) "${t.average().roundToInt()} °C" else "${t.min().roundToInt()} a ${t.max().roundToInt()} °C"
-        return "$temp, ${if (rain) "chuva no caminho" else "sem chuva"}"
-    }
+/** Resumo do clima previsto na rota, para o cabeçalho do plano. */
+fun weatherNote(samples: List<WeatherSample>): String {
+    if (samples.isEmpty()) return MSG_NO_WEATHER
+    val t = samples.map { it.tempC }
+    val rain = samples.any { it.precipMm >= Weather.RAIN_MM }
+    val temp = if (t.max() - t.min() < 2) "${t.average().roundToInt()} °C" else "${t.min().roundToInt()} a ${t.max().roundToInt()} °C"
+    return "$temp, ${if (rain) "chuva no caminho" else "sem chuva"}"
 }

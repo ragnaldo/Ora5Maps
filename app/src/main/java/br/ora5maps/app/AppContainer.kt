@@ -10,6 +10,7 @@ import br.ora5maps.app.data.SettingsStore
 import br.ora5maps.app.data.StationRepository
 import br.ora5maps.app.map.FusedLocationSource
 import br.ora5maps.app.map.LocationSource
+import br.ora5maps.app.trip.TripSession
 import br.ora5maps.core.api.OcmClient
 import br.ora5maps.core.api.OpenMeteoClient
 import br.ora5maps.core.api.OrsClient
@@ -32,6 +33,7 @@ interface AppContainer {
     fun ors(key: String): RouteService
     val meteo: WeatherService
     val location: LocationSource
+    val trip: TripSession
 }
 
 class DefaultAppContainer(context: Context) : AppContainer {
@@ -57,4 +59,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
     override fun ors(key: String): RouteService = OrsClient(http, key)
     override val meteo: WeatherService = OpenMeteoClient(http)
     override val location: LocationSource = FusedLocationSource(app)
+    override val trip: TripSession by lazy {
+        TripSession(PreferenceDataStoreFactory.create(scope = ioScope) { app.preferencesDataStoreFile("trip") }, this)
+    }
 }

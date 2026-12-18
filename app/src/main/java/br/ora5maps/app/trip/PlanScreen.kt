@@ -1,7 +1,22 @@
 package br.ora5maps.app.trip
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.core.content.ContextCompat
+import br.ora5maps.core.plan.ActiveTrip
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -33,10 +48,13 @@ import kotlin.math.ln
 import kotlin.math.max
 
 @Composable
-fun PlanScreen(
-    container: AppContainer,
-    onStartTrip: suspend (PlanRequest, PlanResult.Ok) -> Unit = { _, _ -> },
-) {
+fun PlanScreen(container: AppContainer) {
+    val context = LocalContext.current
+    val appContext = context.applicationContext
+    val onStartTrip: suspend (PlanRequest, PlanResult.Ok) -> Unit = { req, plan ->
+        container.trip.start(req, plan)
+        TripTrackingService.start(appContext)
+    }
     val vm: PlanViewModel = viewModel(factory = viewModelFactory {
         initializer {
             PlanViewModel(
@@ -47,7 +65,15 @@ fun PlanScreen(
     })
     val ui by vm.ui.collectAsStateWithLifecycle()
     val suggestions by vm.suggestions.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    val active by container.trip.active.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    // Pede a notificação (Android 13+) e inicia a viagem com ou sem ela.
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.startTrip() }
+    val startTrip = {
+        val needsAsk = Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        if (needsAsk) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) else vm.startTrip()
+    }
     var form by remember { mutableStateOf(PlanForm(null, null, socPct = 80.0, reservePct = 15.0, maxChargePct = 80.0)) }
     LaunchedEffect(Unit) {
         val s = container.settings.settings.first()
@@ -56,40 +82,60 @@ fun PlanScreen(
     var swapIndex by remember { mutableStateOf<Int?>(null) }
 
     val ready = when (val u = ui) { is PlanUi.Ready -> u; is PlanUi.Error -> u.last; else -> null }
-    if (ready != null) {
-        Column(Modifier.fillMaxSize()) {
-            TextButton(onClick = { vm.reset() }, modifier = Modifier.padding(start = 8.dp)) { Text("‹ Editar viagem", color = Ora5Colors.Red) }
-            (ui as? PlanUi.Error)?.let { Text(it.message, Modifier.padding(horizontal = 16.dp), color = Ora5Colors.RedDark) }
-            PlanResultScreen(
-                ready,
-                onStartTrip = { vm.startTrip() },
-                onOpenMaps = {
-                    vm.mapsLink()?.let { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
-                },
-                onSwap = { swapIndex = it },
-                onSetTarget = vm::setTarget,
-                reservePct = form.reservePct,
-                map = { m -> RouteMap(ready, m) },
+    Column(Modifier.fillMaxSize()) {
+        active?.let { t ->
+            ActiveTripBanner(t, onNextLeg = { scope.launch { container.trip.nextLeg() } }, onStop = { scope.launch { container.trip.stop() } })
+        }
+        if (ready != null) {
+            Column(Modifier.fillMaxSize()) {
+                TextButton(onClick = { vm.reset() }, modifier = Modifier.padding(start = 8.dp)) { Text("‹ Editar viagem", color = Ora5Colors.Red) }
+                (ui as? PlanUi.Error)?.let { Text(it.message, Modifier.padding(horizontal = 16.dp), color = Ora5Colors.RedDark) }
+                PlanResultScreen(
+                    ready,
+                    onStartTrip = startTrip,
+                    onOpenMaps = {
+                        vm.mapsLink()?.let { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
+                    },
+                    onSwap = { swapIndex = it },
+                    onSetTarget = vm::setTarget,
+                    reservePct = form.reservePct,
+                    map = { m -> RouteMap(ready, m) },
+                )
+            }
+            swapIndex?.let { i ->
+                val stop = ready.result.stops.getOrNull(i)
+                val current = ready.result.stops.map { it.station.id }.toSet()
+                val alternatives = ready.corridor.filter {
+                    stop != null && it.station.id !in current && abs(it.routeKm - stop.routeKm) <= 80.0
+                }
+                SwapStopSheet(alternatives, onPick = { id -> vm.swapStop(i, id); swapIndex = null }, onDismiss = { swapIndex = null })
+            }
+        } else {
+            val message = when (val u = ui) {
+                is PlanUi.Error -> u.message
+                is PlanUi.NoPath -> noPathText(u)
+                else -> null
+            }
+            PlanFormScreen(
+                form, suggestions, loading = ui is PlanUi.Loading, message = message,
+                onFormChange = { form = it }, onSearch = vm::search, onPlan = { vm.plan(form) },
             )
         }
-        swapIndex?.let { i ->
-            val stop = ready.result.stops.getOrNull(i)
-            val current = ready.result.stops.map { it.station.id }.toSet()
-            val alternatives = ready.corridor.filter {
-                stop != null && it.station.id !in current && abs(it.routeKm - stop.routeKm) <= 80.0
-            }
-            SwapStopSheet(alternatives, onPick = { id -> vm.swapStop(i, id); swapIndex = null }, onDismiss = { swapIndex = null })
+    }
+}
+
+/** Faixa da viagem em andamento: próxima parada e os dois comandos do celular. */
+@Composable
+private fun ActiveTripBanner(t: ActiveTrip, onNextLeg: () -> Unit, onStop: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(12.dp).background(Ora5Colors.RedTint, RoundedCornerShape(14.dp)).padding(12.dp),
+    ) {
+        Text(activeTripLine(t), style = MaterialTheme.typography.titleSmall, color = Ora5Colors.RedDark)
+        if (t.offRoute) Text("Fora da rota planejada", style = MaterialTheme.typography.bodySmall, color = Ora5Colors.AmberText)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (t.legIndex < t.plan.stops.size) TextButton(onClick = onNextLeg) { Text("Próxima etapa", color = Ora5Colors.Red) }
+            TextButton(onClick = onStop) { Text("Encerrar viagem", color = Ora5Colors.Red) }
         }
-    } else {
-        val message = when (val u = ui) {
-            is PlanUi.Error -> u.message
-            is PlanUi.NoPath -> noPathText(u)
-            else -> null
-        }
-        PlanFormScreen(
-            form, suggestions, loading = ui is PlanUi.Loading, message = message,
-            onFormChange = { form = it }, onSearch = vm::search, onPlan = { vm.plan(form) },
-        )
     }
 }
 
