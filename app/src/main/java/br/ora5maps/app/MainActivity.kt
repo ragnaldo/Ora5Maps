@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import br.ora5maps.app.map.MapScreen
+import br.ora5maps.app.trip.PlanScreen
 import br.ora5maps.app.ui.Ora5NavHost
 import br.ora5maps.app.ui.PlaceholderScreen
 import br.ora5maps.app.ui.Tab
@@ -18,6 +19,7 @@ class MainActivity : ComponentActivity() {
                 Ora5NavHost { tab ->
                     when (tab) {
                         Tab.MAPA -> MapScreen(container)
+                        Tab.VIAGEM -> PlanScreen(container)
                         else -> PlaceholderScreen(tab)
                     }
                 }
