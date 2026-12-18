@@ -31,11 +31,19 @@ data class AppSettings(
     val carMapOwn: Boolean = true,
 )
 
-class SettingsStore(private val store: DataStore<Preferences>) {
+class SettingsStore(
+    private val store: DataStore<Preferences>,
+    private val defaultOcmKey: String = "",
+    private val defaultOrsKey: String = "",
+) {
     private val key = stringPreferencesKey("settings")
 
+    /** Chaves embutidas no APK (keys.properties) valem enquanto o dono não digitar outras. */
+    private fun withDefaults(s: AppSettings) =
+        s.copy(ocmKey = s.ocmKey.ifBlank { defaultOcmKey }, orsKey = s.orsKey.ifBlank { defaultOrsKey })
+
     val settings: Flow<AppSettings> = store.data.map { p ->
-        p[key]?.let { runCatching { appJson.decodeFromString<AppSettings>(it) }.getOrNull() } ?: AppSettings()
+        withDefaults(p[key]?.let { runCatching { appJson.decodeFromString<AppSettings>(it) }.getOrNull() } ?: AppSettings())
     }
 
     suspend fun update(f: (AppSettings) -> AppSettings) {

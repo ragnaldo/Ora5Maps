@@ -35,6 +35,15 @@ No app, abra **Ajustes** e cole cada chave no campo dela. Depois toque em **Atua
 
 O clima (Open-Meteo) e o mapa (OpenFreeMap) não precisam de chave.
 
+**APK só para você, com as chaves já dentro:** crie `keys.properties` na raiz do projeto (o Git ignora esse arquivo) com
+
+```
+ORA5_OCM_KEY=sua-chave-do-open-charge-map
+ORA5_ORS_KEY=sua-chave-do-openrouteservice
+```
+
+e compile. O app já abre com elas; uma chave digitada em Ajustes vale mais. Não distribua esse APK: quem o tiver usa a sua cota. Nunca faça commit desse arquivo.
+
 ## Onde ficam os dados
 
 Tudo fica só no celular: as chaves, o carro, o histórico de viagens, a foto do carro e o cache de postos. Nada vai para servidor próprio. O app só conversa com os serviços acima para buscar postos, rotas, clima e mapa.

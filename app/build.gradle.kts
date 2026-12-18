@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -7,6 +8,14 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
 }
+
+// Chaves de API opcionais embutidas no APK: keys.properties na raiz (fora do Git) ou variáveis de ambiente.
+// Sem elas, o app pede as chaves em Ajustes. Nunca commitar keys.properties: o repositório é público.
+val apiKeys = Properties().apply {
+    rootProject.file("keys.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+fun apiKey(name: String): String =
+    (apiKeys.getProperty(name) ?: System.getenv(name) ?: "").trim().replace("\\", "").replace("\"", "")
 
 // Assinatura fixa do release: a chave vem do ambiente (segredos do GitHub no Actions), nunca do repositório.
 val releaseKeystore: String? = System.getenv("ORA5_KEYSTORE_PATH")?.takeIf { it.isNotBlank() && file(it).exists() }
@@ -23,6 +32,8 @@ android {
         versionName = "1.0"
         // Celulares atuais (Galaxy Fold incluso) são ARM64: corta ~30 MB de bibliotecas nativas do MapLibre.
         ndk { abiFilters += listOf("arm64-v8a") }
+        buildConfigField("String", "DEFAULT_OCM_KEY", "\"${apiKey("ORA5_OCM_KEY")}\"")
+        buildConfigField("String", "DEFAULT_ORS_KEY", "\"${apiKey("ORA5_ORS_KEY")}\"")
     }
 
     signingConfigs {
@@ -51,7 +62,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     testOptions {
         unitTests {
             isIncludeAndroidResources = true

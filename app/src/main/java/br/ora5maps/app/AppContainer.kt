@@ -48,7 +48,9 @@ class DefaultAppContainer(context: Context) : AppContainer {
     private val db = Room.databaseBuilder(app, AppDatabase::class.java, "ora5maps.db").build()
 
     override val settings = SettingsStore(
-        PreferenceDataStoreFactory.create(scope = ioScope) { app.preferencesDataStoreFile("settings") }
+        PreferenceDataStoreFactory.create(scope = ioScope) { app.preferencesDataStoreFile("settings") },
+        defaultOcmKey = BuildConfig.DEFAULT_OCM_KEY,
+        defaultOrsKey = BuildConfig.DEFAULT_ORS_KEY,
     )
     override val calibration = CalibrationStore(
         PreferenceDataStoreFactory.create(scope = ioScope) { app.preferencesDataStoreFile("calibration") }

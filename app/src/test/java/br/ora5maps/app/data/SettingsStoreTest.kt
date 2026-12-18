@@ -23,4 +23,22 @@ class SettingsStoreTest {
         val s = store.settings.first()
         assertEquals("k", s.orsKey); assertEquals(45.3 * 0.9, store.car(s).usableKwh, 1e-9)
     }
+
+    private val embedded = SettingsStore(tempPrefs("emb"), defaultOcmKey = "ocm-embutida", defaultOrsKey = "ors-embutida")
+
+    @Test fun embeddedKeysWhenNothingSaved() = runTest {
+        val s = embedded.settings.first()
+        assertEquals("ocm-embutida", s.ocmKey); assertEquals("ors-embutida", s.orsKey)
+    }
+
+    @Test fun embeddedKeysFillBlankSavedKeys() = runTest {
+        embedded.update { it.copy(lastSocPct = 50.0, ocmKey = "", orsKey = "") }
+        val s = embedded.settings.first()
+        assertEquals("ocm-embutida", s.ocmKey); assertEquals("ors-embutida", s.orsKey); assertEquals(50.0, s.lastSocPct)
+    }
+
+    @Test fun typedKeyWinsOverEmbedded() = runTest {
+        embedded.update { it.copy(orsKey = "digitada") }
+        assertEquals("digitada", embedded.settings.first().orsKey)
+    }
 }
