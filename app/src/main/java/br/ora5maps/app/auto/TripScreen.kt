@@ -1,7 +1,6 @@
 package br.ora5maps.app.auto
 
 import android.content.Intent
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.car.app.CarContext
 import androidx.car.app.CarToast
@@ -24,6 +23,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import br.ora5maps.app.R
+import br.ora5maps.app.car.decodeSampled
 import br.ora5maps.app.trip.PlanUi
 import br.ora5maps.app.trip.noPathText
 import br.ora5maps.app.ui.Fmt
@@ -33,12 +33,12 @@ import br.ora5maps.core.maps.MapsLinks
 import br.ora5maps.core.plan.ActiveTrip
 import br.ora5maps.core.plan.TripProgress
 import br.ora5maps.core.route.positionAt
+import java.io.File
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import java.io.File
-import kotlin.math.roundToInt
 
 /** Abre o Google Maps navegando até [pos] (intent de navegação do Android Auto). */
 fun CarContext.navigateTo(pos: LatLng, label: String) {
@@ -48,7 +48,7 @@ fun CarContext.navigateTo(pos: LatLng, label: String) {
 /** Imagem do painel: a foto do dono ou a ilustração do Ora 5. */
 fun CarContext.carImage(photoPath: String?): CarIcon {
     val bmp = photoPath?.let { File(it) }?.takeIf { it.exists() }?.let {
-        BitmapFactory.decodeFile(it.path, BitmapFactory.Options().apply { inSampleSize = 4 })
+        decodeSampled(it.path, 400)
     }
     val icon = bmp?.let { IconCompat.createWithBitmap(it) } ?: IconCompat.createWithResource(this, R.drawable.ora_car)
     return CarIcon.Builder(icon).build()

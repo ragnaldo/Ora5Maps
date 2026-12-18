@@ -45,7 +45,7 @@ O APK de release é assinado sempre com a mesma chave. É ela que deixa instalar
 
 **Nunca apague o arquivo da chave de assinatura (`ora5maps.jks`) nem as senhas.** Sem eles, a próxima versão não instala por cima: será preciso desinstalar o app e perder os dados.
 
-No GitHub, a chave fica nos segredos do repositório (`KEYSTORE_BASE64`, `ORA5_KEYSTORE_PASSWORD`, `ORA5_KEY_ALIAS`, `ORA5_KEY_PASSWORD`). Sem esses segredos, o Actions avisa e gera o APK com assinatura debug.
+No GitHub, a chave fica nos segredos do repositório (`KEYSTORE_BASE64`, `ORA5_KEYSTORE_PASSWORD`, `ORA5_KEY_ALIAS`, `ORA5_KEY_PASSWORD`). Sem esses segredos, o Actions avisa e gera o APK com assinatura debug, num artefato chamado **`Ora5Maps-apk-SEM-ASSINATURA-FIXA`**. Não instale esse por cima do app assinado: o Android recusa, e desinstalar apaga carro, viagens e chaves. Use só o artefato `Ora5Maps-apk`.
 
 ## Compilar
 

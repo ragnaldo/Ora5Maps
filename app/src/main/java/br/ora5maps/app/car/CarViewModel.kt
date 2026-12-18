@@ -1,6 +1,8 @@
 package br.ora5maps.app.car
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -14,6 +16,8 @@ import br.ora5maps.core.car.Ora5Version
 import br.ora5maps.core.energy.Calibration
 import br.ora5maps.core.energy.TripRecord
 import br.ora5maps.core.energy.TripRecords
+import java.io.File
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,8 +26,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import kotlin.math.roundToInt
 
 const val PHOTO_FILE = "ora5_photo.jpg"
 
@@ -44,6 +46,25 @@ sealed interface RegisterInput {
     data class KmPerKwh(override val km: Double, val kmPerKwh: Double) : RegisterInput
     data class KwhPer100(override val km: Double, val kwhPer100: Double) : RegisterInput
     data class Soc(override val km: Double, val startPct: Double, val endPct: Double) : RegisterInput
+}
+
+/** Lado maior da foto guardada no celular. */
+const val PHOTO_MAX_PX = 1600
+
+/** Maior potência de 2 que ainda deixa o lado maior com pelo menos [targetPx]. */
+fun sampleSizeFor(width: Int, height: Int, targetPx: Int): Int {
+    val longest = maxOf(width, height)
+    var s = 1
+    while (longest / (s * 2) >= targetPx) s *= 2
+    return s
+}
+
+/** Lê a imagem já reduzida para cerca de [targetPx] no lado maior (não estoura memória). */
+fun decodeSampled(path: String, targetPx: Int): Bitmap? {
+    val b = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, b)
+    if (b.outWidth <= 0 || b.outHeight <= 0) return null
+    return BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sampleSizeFor(b.outWidth, b.outHeight, targetPx) })
 }
 
 class CarViewModel(
@@ -85,14 +106,30 @@ class CarViewModel(
     fun setPhoto(uri: Uri) {
         viewModelScope.launch {
             val path = withContext(Dispatchers.IO) {
-                runCatching {
-                    val dest = File(app.filesDir, PHOTO_FILE)
-                    app.contentResolver.openInputStream(uri)!!.use { input -> dest.outputStream().use { input.copyTo(it) } }
-                    dest.absolutePath
-                }.getOrNull()
+                runCatching { savePhoto(uri) }.getOrNull()
             } ?: return@launch
             settings.update { it.copy(carPhotoPath = path) }
         }
+    }
+
+    /** Copia a foto já reduzida (JPEG, lado maior [PHOTO_MAX_PX]); não sendo imagem, `null`. */
+    private fun savePhoto(uri: Uri): String? {
+        val r = app.contentResolver
+        val b = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        r.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, b) }
+        if (b.outWidth <= 0 || b.outHeight <= 0) return null
+        val opts = BitmapFactory.Options().apply { inSampleSize = sampleSizeFor(b.outWidth, b.outHeight, PHOTO_MAX_PX) }
+        val decoded = r.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, opts) } ?: return null
+        val longest = maxOf(decoded.width, decoded.height)
+        val bmp = if (longest <= PHOTO_MAX_PX) decoded else {
+            val k = PHOTO_MAX_PX.toFloat() / longest
+            Bitmap.createScaledBitmap(decoded, (decoded.width * k).roundToInt(), (decoded.height * k).roundToInt(), true)
+        }
+        val tmp = File(app.filesDir, "$PHOTO_FILE.tmp")
+        tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+        val dest = File(app.filesDir, PHOTO_FILE)
+        if (!tmp.renameTo(dest)) { tmp.copyTo(dest, overwrite = true); tmp.delete() }
+        return dest.absolutePath
     }
 
     fun registerTrip(input: RegisterInput) {

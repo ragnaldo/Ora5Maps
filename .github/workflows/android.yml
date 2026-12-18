@@ -22,8 +22,10 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/ora5maps.jks"
             echo "ORA5_KEYSTORE_PATH=$RUNNER_TEMP/ora5maps.jks" >> "$GITHUB_ENV"
+            echo "APK_NAME=Ora5Maps-apk" >> "$GITHUB_ENV"
           else
-            echo "::warning::Sem o segredo KEYSTORE_BASE64: o APK sai com assinatura debug."
+            echo "::warning::Sem o segredo KEYSTORE_BASE64: o APK sai com assinatura debug e NÃO instala por cima do assinado."
+            echo "APK_NAME=Ora5Maps-apk-SEM-ASSINATURA-FIXA" >> "$GITHUB_ENV"
           fi
       - name: Testes e APK de release
         env:
@@ -36,5 +38,5 @@ jobs:
         run: rm -f "$RUNNER_TEMP/ora5maps.jks"
       - uses: actions/upload-artifact@v4
         with:
-          name: Ora5Maps-apk
+          name: ${{ env.APK_NAME }}
           path: app/build/outputs/apk/release/app-release.apk

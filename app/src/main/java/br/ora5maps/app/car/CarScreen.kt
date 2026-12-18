@@ -1,6 +1,5 @@
 package br.ora5maps.app.car
 
-import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -169,8 +168,7 @@ private fun CarPhoto(path: String?, onPick: () -> Unit) {
     val bitmap by produceState<ImageBitmap?>(null, path, stamp) {
         value = path?.let {
             withContext(Dispatchers.IO) {
-                val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
-                BitmapFactory.decodeFile(it, opts)?.asImageBitmap()
+                decodeSampled(it, 1080)?.asImageBitmap()
             }
         }
     }

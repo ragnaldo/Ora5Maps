@@ -18,6 +18,13 @@ class SocScreenTest {
     @Test fun gridHasTenSteps() =
         assertEquals((1..10).map { "${it * 10}%" }, gridItems(SocScreen(f.carContext, f.deps()).onGetTemplate()).map { it.title.toString() })
 
+    @Test fun smallHostGridUsesBiggerSteps() =
+        assertEquals(listOf("20%", "40%", "60%", "80%", "100%"), gridItems(SocScreen(f.carContext, f.deps(), gridLimit = { 6 }).onGetTemplate()).map { it.title.toString() })
+
+    @Test fun stepsFitLimit() {
+        for (limit in 1..12) assertTrue(socSteps(limit).size <= limit && socSteps(limit).last() == 100, "limite $limit: ${socSteps(limit)}")
+    }
+
     @Test fun socGridUpdatesSession() = runTest {
         val deps = f.deps()
         val screens = f.carContext.getCarService(androidx.car.app.testing.TestScreenManager::class.java)

@@ -17,11 +17,14 @@ import br.ora5maps.core.plan.SocPoint
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import java.io.ByteArrayOutputStream
+import org.robolectric.annotation.GraphicsMode
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import java.io.ByteArrayInputStream
-import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -81,12 +84,29 @@ class CarViewModelTest {
         assertEquals(100.0, vm.ui.await { it.version == Ora5Version.BEV45 }.car.batteryHealthPct)
     }
 
-    @Test fun setPhotoCopiesToFiles() = runTest {
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun setPhotoShrinksBigPhoto() = runTest {
         val uri = Uri.parse("content://fotos/1")
-        shadowOf(context.contentResolver).registerInputStream(uri, ByteArrayInputStream(byteArrayOf(1, 2, 3)))
+        val png = ByteArrayOutputStream().also { Bitmap.createBitmap(3200, 2400, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val bytes = png.toByteArray()
+        shadowOf(context.contentResolver).registerInputStreamSupplier(uri) { ByteArrayInputStream(bytes) }
         vm.setPhoto(uri)
         val path = vm.ui.await { it.photo != null }.photo!!
         assertTrue(path.endsWith("ora5_photo.jpg"))
-        assertEquals(3L, File(path).length())
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeFile(path, it) }
+        assertEquals(1600, maxOf(o.outWidth, o.outHeight))
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun notAnImageKeepsOldPhoto() = runTest {
+        val uri = Uri.parse("content://fotos/2")
+        shadowOf(context.contentResolver).registerInputStreamSupplier(uri) { ByteArrayInputStream(byteArrayOf(1, 2, 3)) }
+        vm.setPhoto(uri)
+        Thread.sleep(500) // cópia no IO, em tempo real
+        assertEquals(null, container.settings.settings.first().carPhotoPath)
+    }
+
+    @Test fun sampleSizeKeepsAtLeastTarget() {
+        assertEquals(2, sampleSizeFor(4000, 3000, 1600))
+        assertEquals(1, sampleSizeFor(1000, 800, 1600))
+        assertEquals(16, sampleSizeFor(8000, 6000, 400))
     }
 }
