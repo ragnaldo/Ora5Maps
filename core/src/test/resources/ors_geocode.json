@@ -1,0 +1,7 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    { "type": "Feature", "geometry": { "type": "Point", "coordinates": [-43.1729, -22.9068] }, "properties": { "label": "Rio de Janeiro, RJ, Brasil" } },
+    { "type": "Feature", "geometry": { "type": "Point", "coordinates": [-43.2, -22.95] }, "properties": { "label": "Copacabana, Rio de Janeiro, RJ, Brasil" } }
+  ]
+}

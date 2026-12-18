@@ -1,0 +1,10 @@
+{
+  "latitude": -23.0, "longitude": -45.0, "timezone": "GMT",
+  "hourly": {
+    "time": [1797584400, 1797588000, 1797591600],
+    "temperature_2m": [29.0, 31.0, 33.0],
+    "precipitation": [0.0, 0.7, 0.0],
+    "wind_speed_10m": [10.0, 12.0, 14.0],
+    "wind_direction_10m": [90.0, 180.0, 270.0]
+  }
+}

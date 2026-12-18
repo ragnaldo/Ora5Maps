@@ -1,0 +1,21 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": { "type": "LineString", "coordinates": [[-46.63, -23.55, 812.0], [-46.60, -23.50, 820.5], [-46.55, -23.45, 790.0], [-46.50, -23.40, 760.0]] },
+      "properties": {
+        "segments": [
+          {
+            "distance": 25000.0, "duration": 1000.0,
+            "steps": [
+              { "distance": 10000.0, "duration": 400.0, "way_points": [0, 1], "instruction": "Siga" },
+              { "distance": 8000.0, "duration": 240.0, "way_points": [1, 2], "instruction": "Continue" },
+              { "distance": 7000.0, "duration": 0.0, "way_points": [2, 3], "instruction": "Chegou" }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

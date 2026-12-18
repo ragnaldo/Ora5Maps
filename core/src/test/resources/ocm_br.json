@@ -1,0 +1,30 @@
+[
+  {
+    "ID": 1001,
+    "UsageCost": "R$ 2,10/kWh",
+    "DateLastVerified": "2026-11-02T14:30:00Z",
+    "OperatorInfo": { "ID": 1, "Title": "Rede A" },
+    "StatusType": { "ID": 50, "IsOperational": true, "Title": "Operational" },
+    "AddressInfo": {
+      "Title": "Eletroposto Queluz",
+      "AddressLine1": "Rodovia Presidente Dutra, km 3",
+      "Town": "Queluz",
+      "StateOrProvince": "SP",
+      "Latitude": -22.5372,
+      "Longitude": -44.7745
+    },
+    "Connections": [
+      { "ConnectionTypeID": 33, "ConnectionType": { "ID": 33, "Title": "CCS (Type 2)" }, "PowerKW": 120.0, "Quantity": 2, "CurrentTypeID": 30 },
+      { "ConnectionTypeID": 25, "ConnectionType": { "ID": 25, "Title": "Type 2 (Socket Only)" }, "PowerKW": 22.0, "Quantity": 1, "CurrentTypeID": 20 }
+    ]
+  },
+  {
+    "ID": 1002,
+    "AddressInfo": { "Title": "Shopping X", "Town": "Taubaté", "Latitude": -23.02, "Longitude": -45.55 },
+    "StatusType": { "ID": 100, "IsOperational": false },
+    "Connections": [
+      { "ConnectionTypeID": 0, "ConnectionType": { "ID": 0, "Title": "Unknown" }, "Quantity": 1 },
+      { "ConnectionTypeID": 9999, "ConnectionType": { "ID": 9999, "Title": "GB-T DC - GB/T 20234.3" }, "PowerKW": 60, "CurrentTypeID": 30 }
+    ]
+  }
+]
