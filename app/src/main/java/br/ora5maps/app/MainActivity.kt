@@ -3,12 +3,25 @@ package br.ora5maps.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import br.ora5maps.app.map.MapScreen
 import br.ora5maps.app.ui.Ora5NavHost
+import br.ora5maps.app.ui.PlaceholderScreen
+import br.ora5maps.app.ui.Tab
 import br.ora5maps.app.ui.theme.Ora5Theme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { Ora5Theme { Ora5NavHost() } }
+        val container = (application as Ora5App).container
+        setContent {
+            Ora5Theme {
+                Ora5NavHost { tab ->
+                    when (tab) {
+                        Tab.MAPA -> MapScreen(container)
+                        else -> PlaceholderScreen(tab)
+                    }
+                }
+            }
+        }
     }
 }

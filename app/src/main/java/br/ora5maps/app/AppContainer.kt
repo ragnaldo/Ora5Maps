@@ -8,6 +8,8 @@ import br.ora5maps.app.data.AppDatabase
 import br.ora5maps.app.data.CalibrationStore
 import br.ora5maps.app.data.SettingsStore
 import br.ora5maps.app.data.StationRepository
+import br.ora5maps.app.map.FusedLocationSource
+import br.ora5maps.app.map.LocationSource
 import br.ora5maps.core.api.OcmClient
 import br.ora5maps.core.api.OpenMeteoClient
 import br.ora5maps.core.api.OrsClient
@@ -29,6 +31,7 @@ interface AppContainer {
     fun ocm(key: String): StationSource
     fun ors(key: String): RouteService
     val meteo: WeatherService
+    val location: LocationSource
 }
 
 class DefaultAppContainer(context: Context) : AppContainer {
@@ -53,4 +56,5 @@ class DefaultAppContainer(context: Context) : AppContainer {
     override fun ocm(key: String): StationSource = OcmClient(http, key)
     override fun ors(key: String): RouteService = OrsClient(http, key)
     override val meteo: WeatherService = OpenMeteoClient(http)
+    override val location: LocationSource = FusedLocationSource(app)
 }

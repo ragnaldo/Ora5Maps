@@ -3,6 +3,8 @@ package br.ora5maps.app.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
 import br.ora5maps.core.api.ApiError
 import br.ora5maps.core.api.StationSource
 import br.ora5maps.core.geo.LatLng
@@ -39,3 +41,10 @@ fun tempPrefs(name: String = "prefs"): DataStore<Preferences> {
         File(dir, "$name.preferences_pb")
     }
 }
+
+/** Room em memória com executores diretos: Flows emitem na hora (testes determinísticos). */
+fun testDb(): AppDatabase = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
+    .allowMainThreadQueries()
+    .setQueryExecutor { it.run() }
+    .setTransactionExecutor { it.run() }
+    .build()

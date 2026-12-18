@@ -18,6 +18,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
+        // Celulares atuais (Galaxy Fold incluso) são ARM64: corta ~30 MB de bibliotecas nativas do MapLibre.
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     buildTypes {
@@ -66,6 +68,8 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.work.runtime.ktx)
     implementation(libs.coroutines.android)
+    implementation(libs.maplibre)
+    implementation(libs.play.services.location)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 
